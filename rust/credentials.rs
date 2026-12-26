@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+// Keep existing Keychain items addressable after the rename.
 const SERVICE: &str = "com.mytunnel.app";
 const REVOKED: u32 = u32::MAX;
 
@@ -54,7 +55,7 @@ impl Broker {
         executable: PathBuf,
         read_secret: impl Fn() -> Option<Vec<u8>> + Send + 'static,
     ) -> Result<Self, String> {
-        let mut template = b"/tmp/mytunnel-ask.XXXXXX\0".to_vec();
+        let mut template = b"/tmp/tunnelwing-ask.XXXXXX\0".to_vec();
         // mkdtemp creates a new mode-0700 directory and replaces the six X bytes.
         if unsafe { libc::mkdtemp(template.as_mut_ptr().cast()) }.is_null() {
             return Err(io::Error::last_os_error().to_string());
@@ -110,7 +111,7 @@ impl Broker {
         command
             .env("SSH_ASKPASS", &self.executable)
             .env("SSH_ASKPASS_REQUIRE", "force")
-            .env("MYTUNNEL_ASKPASS_SOCKET", self.socket());
+            .env("TUNNELWING_ASKPASS_SOCKET", self.socket());
     }
 
     pub fn authorize(&self, pid: u32) {
@@ -184,7 +185,7 @@ fn accepts_prompt(kind: &str, prompt: &str) -> bool {
 
 pub fn answer(socket: &OsStr) -> Result<(), ()> {
     let prompt = std::env::args().nth(1).ok_or(())?;
-    let kind = std::env::var("MYTUNNEL_ASKPASS_KIND").map_err(|_| ())?;
+    let kind = std::env::var("TUNNELWING_ASKPASS_KIND").map_err(|_| ())?;
     if !accepts_prompt(&kind, &prompt) || std::env::var_os("SSH_ASKPASS_PROMPT").is_some() {
         return Err(());
     }
@@ -238,8 +239,8 @@ mod tests {
     #[test]
     #[ignore = "run scripts/test-rust-ssh.py with the isolated credential fixture"]
     fn openssh_askpass_authenticates_with_password_and_encrypted_key() {
-        let dir = PathBuf::from(std::env::var_os("MYTUNNEL_SSH_FIXTURE").unwrap());
-        let program = PathBuf::from(std::env::var_os("MYTUNNEL_FIXTURE_EXECUTABLE").unwrap());
+        let dir = PathBuf::from(std::env::var_os("TUNNELWING_SSH_FIXTURE").unwrap());
+        let program = PathBuf::from(std::env::var_os("TUNNELWING_FIXTURE_EXECUTABLE").unwrap());
         for kind in ["password", "key"] {
             let source = dir.join(format!("{kind}-response"));
             let broker =
@@ -247,7 +248,7 @@ mod tests {
             let mut command = Command::new("/usr/bin/ssh");
             broker.configure(&mut command);
             command
-                .env("MYTUNNEL_ASKPASS_KIND", kind)
+                .env("TUNNELWING_ASKPASS_KIND", kind)
                 .env("LC_ALL", "C")
                 .arg("-F")
                 .arg(dir.join("credential-config"))

@@ -169,8 +169,8 @@ fn terminal_path(value: &str) -> Result<Cow<'_, str>, String> {
     // Preserve symlinks and allow paths that only exist when the command is run.
     let path = std::path::absolute(path).map_err(|_| {
         crate::i18n::tr(
-            "无法读取 MyTunnel 的当前工作目录。",
-            "Cannot read MyTunnel’s current working directory.",
+            "无法读取 TunnelWing 的当前工作目录。",
+            "Cannot read TunnelWing’s current working directory.",
         )
     })?;
     path.into_os_string()
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn generated_command_matches_openssh_and_preserves_shell_words() {
         let mut p = test_profile();
-        let identity = std::env::temp_dir().join(format!("mytunnel-{} O'Brien $key", p.id));
+        let identity = std::env::temp_dir().join(format!("tunnelwing-{} O'Brien $key", p.id));
         std::fs::File::create_new(&identity).unwrap();
         p.identity = identity.to_str().unwrap().to_owned();
         p.jump = "hop1,hop2".into();
@@ -244,6 +244,7 @@ mod tests {
         let cmd = Manager::new().terminal_command(&p).unwrap();
         assert!(!cmd.contains("reference-for-test"));
         assert!(!cmd.contains("MYTUNNEL_"));
+        assert!(!cmd.contains("TUNNELWING_"));
         // Add -G to evaluate the exact shell representation without making a connection.
         let dry_run = cmd.replacen("/usr/bin/ssh ", "/usr/bin/ssh -G ", 1);
         let output = Command::new("/bin/sh")
@@ -307,7 +308,7 @@ mod tests {
     fn relative_paths_work_from_another_shell_directory() {
         use std::fs;
         let mut p = test_profile();
-        let dir = Path::new(".tmp").join(format!("mytunnel-command-{}", p.id));
+        let dir = Path::new(".tmp").join(format!("tunnelwing-command-{}", p.id));
         fs::create_dir_all(&dir).unwrap();
         let config = dir.join("ssh config");
         let identity = dir.join("test identity");

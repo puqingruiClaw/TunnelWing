@@ -1,8 +1,12 @@
-# MyTunnel
+<img src="assets/AppIcon.png" width="96" alt="TunnelWing app icon">
 
-MyTunnel is a native macOS SSH tunnel manager written in Rust with AppKit. It uses the system OpenSSH client, so you can reuse the host aliases, private keys, and jump hosts you use in Terminal and manage multiple tunnels from the menu bar.
+# TunnelWing
 
-![MyTunnel's main window with tunnel search by name, host, or tag, forwarding rules, and connection controls](docs/guides/rust-main-window.png)
+Manage SSH tunnels from the macOS menu bar. TunnelWing uses the same OpenSSH client as Terminal, so it can reuse your host aliases, private keys, and jump hosts. The native interface is built with Rust and AppKit.
+
+**Upgrading from MyTunnel?** Quit MyTunnel before opening TunnelWing. Version 0.2.0 uses your existing Rust profiles, language setting, and Keychain references. [Upgrade instructions](docs/guides/rust-app.md#upgrade-from-mytunnel)
+
+![TunnelWing's main window with tunnel search by name, host, or tag, forwarding rules, and connection controls](docs/guides/rust-main-window.png)
 
 ## Quick start
 
@@ -12,13 +16,13 @@ Building from source requires macOS 14 or later, the Xcode Command Line Tools, a
 make app-open
 ```
 
-If you already have `MyTunnel.app`, open it directly. To create a disk image for drag-and-drop installation in Applications, run `make dmg`. The output is in `dist/rust/`. Local builds use an ad-hoc signature by default and have not been notarized by Apple.
+If you downloaded the DMG, open it and drag `TunnelWing.app` to Applications. To create a disk image for drag-and-drop installation in Applications, run `make dmg`. The output is in `dist/rust/`. Local builds use an ad-hoc signature by default and have not been notarized by Apple.
 
-Choose **MyTunnel → Language → English** or **Simplified Chinese** to switch languages at any time. On first launch, MyTunnel uses your macOS language preferences. It remembers subsequent selections.
+Choose **TunnelWing → Language → English** or **Simplified Chinese** to switch languages at any time. On first launch, TunnelWing uses your macOS language preferences. It remembers subsequent selections.
 
 ## Connect your first tunnel
 
-1. Choose **File → Import SSH Config…** and select a trusted SSH configuration file, such as `~/.ssh/config`. MyTunnel keeps the alias and file path. When you connect, OpenSSH reads the file's `Include`, `ProxyJump`, and identity settings.
+1. Choose **File → Import SSH Config…** and select a trusted SSH configuration file, such as `~/.ssh/config`. TunnelWing keeps the alias and file path. When you connect, OpenSSH reads the file's `Include`, `ProxyJump`, and identity settings.
 2. If the host already defines a `LocalForward`, `RemoteForward`, or `DynamicForward`, you can connect immediately. For an alias without forwarding rules, click **Edit → Add Rule**, choose **Local**, enter `15432` for the listen address and `db.internal:5432` for the destination.
 3. Click **Connect**. For this example, point your database client at `127.0.0.1:15432`. After you close the main window, you can still check status, stop a tunnel, or reconnect from the menu bar.
 
@@ -32,9 +36,9 @@ When migrating scripts, open the tunnel details to copy the equivalent SSH comma
 
 New profiles require a known host key by default. Verify the fingerprint before connecting to a new host for the first time. Passwords and private-key passphrases are stored in the macOS login keychain. [User guide](docs/guides/rust-app.md)
 
-## Migrate from an earlier version or Core Tunnel
+## Migrate from the Swift app or Core Tunnel
 
-If you used the Swift version of MyTunnel, quit it first. In the new app, choose **File → Import Legacy MyTunnel Profiles…** and select `store.sqlite`. MyTunnel opens the old database read-only and saves imported tunnels in a separate store. [Legacy migration guide](docs/guides/rust-app.md#migrate-from-the-swift-version-of-mytunnel)
+If you used the Swift version of MyTunnel, quit it first. In the new app, choose **File → Import MyTunnel Swift Database…** and select `store.sqlite`. TunnelWing opens the old database read-only and saves imported tunnels in a separate store. [Legacy migration guide](docs/guides/rust-app.md#migrate-from-the-swift-version-of-mytunnel)
 
 If you are moving from Core Tunnel, reuse your OpenSSH configuration or create local, remote, and SOCKS forwards manually. Proprietary `.coretunnel` backups, cloud sync, and AppleScript automation are currently unsupported.
 

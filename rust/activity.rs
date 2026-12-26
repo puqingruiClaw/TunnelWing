@@ -162,7 +162,7 @@ impl Activity {
 
     pub fn set_notifications(&mut self, enabled: bool) -> Result<(), String> {
         if !is_app_bundle() {
-            return Err("系统通知需要从 MyTunnel.app 启动".into());
+            return Err("系统通知需要从 TunnelWing.app 启动".into());
         }
         NSUserDefaults::standardUserDefaults()
             .setBool_forKey(enabled, &NSString::from_str(PREFERENCE));

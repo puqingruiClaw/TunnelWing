@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # scripts/make-app.sh
 #
-# Package Cargo's mytunnel executable as a standard macOS app at
-# dist/rust/MyTunnel.app. Local builds use an ad-hoc signature by default.
+# Package Cargo's tunnelwing executable as a standard macOS app at
+# dist/rust/TunnelWing.app. Local builds use an ad-hoc signature by default.
 # Set CODESIGN_ID to sign with another identity.
 # To build a disk image from the bundle, run scripts/make-dmg.sh --no-build.
 #
@@ -24,8 +24,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 # --- Constants ---
-APP_NAME="MyTunnel"
-EXECUTABLE_NAME="MyTunnel"
+APP_NAME="TunnelWing"
+EXECUTABLE_NAME="$APP_NAME"
+# Retain the application identity used by MyTunnel.
 DEFAULT_BUNDLE_ID="com.mytunnel.app"
 DIST_DIR="dist/rust"
 APP_DIR="${DIST_DIR}/${APP_NAME}.app"
@@ -64,7 +65,7 @@ if [[ -z "${BUILD_NUMBER:-}" ]]; then
 fi
 CODESIGN_ID="${CODESIGN_ID:--}"  # A dash selects ad-hoc signing.
 
-echo "▶ MyTunnel packager"
+echo "▶ TunnelWing packager"
 echo "   bundle id     : $BUNDLE_ID"
 echo "   version       : $APP_VERSION"
 echo "   build number  : $BUILD_NUMBER"
@@ -78,7 +79,7 @@ if [[ "$DO_BUILD" == "1" ]]; then
 fi
 
 BIN_PATH="$(cargo metadata --offline --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')/release"
-SRC_EXEC="${BIN_PATH}/mytunnel"
+SRC_EXEC="${BIN_PATH}/tunnelwing"
 if [[ ! -x "$SRC_EXEC" ]]; then
   echo "Rust executable not found: $SRC_EXEC" >&2
   exit 1
@@ -90,7 +91,7 @@ if [[ ! -f "$ICON_SOURCE" ]]; then
   echo "Application icon not found: $ICON_SOURCE" >&2
   exit 1
 fi
-ICON_STAGE="$(mktemp -d -t mytunnel-icon)"
+ICON_STAGE="$(mktemp -d -t tunnelwing-icon)"
 trap 'rm -rf "$ICON_STAGE"' EXIT
 ICONSET="$ICON_STAGE/AppIcon.iconset"
 mkdir "$ICONSET"
@@ -162,7 +163,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>© 2026 MyTunnel. All rights reserved.</string>
+    <string>© 2026 ${APP_NAME}. All rights reserved.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSSupportsAutomaticTermination</key>
@@ -170,7 +171,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<PLIST
     <key>NSSupportsSuddenTermination</key>
     <false/>
     <key>NSUserNotificationsUsageDescription</key>
-    <string>MyTunnel uses notifications to inform you when a tunnel connects, fails, or reconnects.</string>
+    <string>${APP_NAME} uses notifications to inform you when a tunnel connects, fails, or reconnects.</string>
 </dict>
 </plist>
 PLIST

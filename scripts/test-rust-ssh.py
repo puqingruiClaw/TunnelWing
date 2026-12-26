@@ -151,10 +151,10 @@ Host *
     metadata = await asyncio.create_subprocess_exec("cargo", "metadata", "--format-version=1", "--no-deps",
                                                      stdout=asyncio.subprocess.PIPE)
     raw, _ = await metadata.communicate()
-    binary = Path(json.loads(raw)["target_directory"]) / "debug" / "mytunnel"
+    binary = Path(json.loads(raw)["target_directory"]) / "debug" / "tunnelwing"
     proc = await asyncio.create_subprocess_exec(
         "cargo", "test", "--locked", "openssh_", "--", "--ignored", "--test-threads=1",
-        env={**os.environ, "MYTUNNEL_SSH_FIXTURE": str(directory), "MYTUNNEL_FIXTURE_EXECUTABLE": str(binary)})
+        env={**os.environ, "TUNNELWING_SSH_FIXTURE": str(directory), "TUNNELWING_FIXTURE_EXECUTABLE": str(binary)})
     try:
         while proc.returncode is None:
             request = directory / "disconnect"

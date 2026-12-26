@@ -151,7 +151,7 @@ fn search(
 fn application_menu(delegate: &Delegate, app: &NSApplication) {
     let mtm = delegate.mtm();
     let bar = NSMenu::new(mtm);
-    let app_menu = group_menu(&bar, mtm, "MyTunnel");
+    let app_menu = group_menu(&bar, mtm, "TunnelWing");
     menu_item(
         &app_menu,
         tr("显示主窗口", "Show Main Window"),
@@ -162,7 +162,7 @@ fn application_menu(delegate: &Delegate, app: &NSApplication) {
     language_menu(&app_menu, delegate);
     menu_item(
         &app_menu,
-        tr("退出 MyTunnel", "Quit MyTunnel"),
+        tr("退出 TunnelWing", "Quit TunnelWing"),
         None,
         sel!(terminate:),
         "q",
@@ -199,8 +199,8 @@ fn application_menu(delegate: &Delegate, app: &NSApplication) {
     menu_item(
         &file,
         tr(
-            "导入旧版 MyTunnel 配置…",
-            "Import Legacy MyTunnel Profiles…",
+            "导入 Swift 版 MyTunnel 数据库…",
+            "Import MyTunnel Swift Database…",
         ),
         Some(delegate),
         sel!(importLegacy:),
@@ -436,7 +436,7 @@ struct Chrome {
 impl Chrome {
     fn new(d: &Delegate) -> Self {
         let mtm = d.mtm();
-        let window = make_window(mtm, "MyTunnel", 852., 494.);
+        let window = make_window(mtm, "TunnelWing", 852., 494.);
         window.setDelegate(Some(ProtocolObject::from_ref(d)));
         let root = window.contentView().expect("window content view");
         let sidebar = NSVisualEffectView::initWithFrame(
@@ -557,14 +557,14 @@ impl Chrome {
         if let Some(button) = status_item.button(mtm) {
             if let Some(image) = NSImage::imageWithSystemSymbolName_accessibilityDescription(
                 &string("arrow.left.arrow.right"),
-                Some(&string("MyTunnel")),
+                Some(&string("TunnelWing")),
             ) {
                 image.setTemplate(true);
                 button.setImage(Some(&image));
             } else {
-                button.setTitle(&string("MyTunnel"));
+                button.setTitle(&string("TunnelWing"));
             }
-            button.setToolTip(Some(&string("MyTunnel")));
+            button.setToolTip(Some(&string("TunnelWing")));
         }
         let chrome = Self {
             window,
@@ -668,7 +668,7 @@ impl Chrome {
         let menu = NSMenu::new(d.mtm());
         menu_item(
             &menu,
-            tr("打开 MyTunnel", "Open MyTunnel"),
+            tr("打开 TunnelWing", "Open TunnelWing"),
             Some(d),
             sel!(showMain:),
             "",
@@ -729,7 +729,7 @@ impl Chrome {
         language_menu(&menu, d);
         menu_item(
             &menu,
-            tr("退出 MyTunnel", "Quit MyTunnel"),
+            tr("退出 TunnelWing", "Quit TunnelWing"),
             None,
             sel!(terminate:),
             "",
@@ -1456,8 +1456,8 @@ impl Delegate {
                 Lang::En => format!("Remove “{}”?", profile.name),
             },
             tr(
-                "将停止这条隧道并从 MyTunnel 的配置列表移除。",
-                "This will stop the tunnel and remove it from MyTunnel.",
+                "将停止这条隧道并从 TunnelWing 的配置列表移除。",
+                "This will stop the tunnel and remove it from TunnelWing.",
             ),
             tr("移除", "Remove"),
         ) {
@@ -1486,7 +1486,7 @@ impl Delegate {
 }
 
 pub fn run() -> Result<(), String> {
-    let mtm = MainThreadMarker::new().ok_or("MyTunnel must start on the main thread")?;
+    let mtm = MainThreadMarker::new().ok_or("TunnelWing must start on the main thread")?;
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
     let mut store = Store::open()?;

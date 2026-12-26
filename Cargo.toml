@@ -1,13 +1,13 @@
 [package]
-name = "mytunnel"
-version = "0.1.5"
+name = "tunnelwing"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.89"
 publish = false
 description = "Native macOS OpenSSH tunnel manager"
 
 [[bin]]
-name = "mytunnel"
+name = "tunnelwing"
 path = "rust/main.rs"
 
 [dependencies]

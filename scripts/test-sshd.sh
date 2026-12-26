@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/test-sshd.sh
 #
-# Manage MyTunnel's local sshd test service.
+# Manage TunnelWing's local sshd test service.
 #
 # Usage:
 #   scripts/test-sshd.sh up       # Start the containers and wait for a healthy sshd
@@ -35,11 +35,11 @@ need_docker() {
 
 cmd_up() {
   need_docker
-  echo "▶️  Starting mytunnel-test stack..."
+  echo "▶️  Starting tunnelwing-test stack..."
   docker compose -f "$COMPOSE_FILE" up -d
   echo "⏳ Waiting for sshd to become healthy..."
   for i in $(seq 1 30); do
-    status=$(docker inspect --format='{{.State.Health.Status}}' mytunnel-test-sshd 2>/dev/null || echo "starting")
+    status=$(docker inspect --format='{{.State.Health.Status}}' tunnelwing-test-sshd 2>/dev/null || echo "starting")
     if [ "$status" = "healthy" ]; then
       echo "✅ sshd healthy after ${i}s"
       return 0
@@ -53,7 +53,7 @@ cmd_up() {
 
 cmd_down() {
   need_docker
-  echo "⏹  Stopping mytunnel-test stack..."
+  echo "⏹  Stopping tunnelwing-test stack..."
   docker compose -f "$COMPOSE_FILE" down -v --remove-orphans
 }
 
@@ -80,9 +80,9 @@ cmd_smoke() {
     -o "ConnectTimeout=5" \
     -o "PasswordAuthentication=no" \
     "$SSH_USER@$SSH_HOST" \
-    "echo hello-from-mytunnel-test && whoami && uname -sr")
+    "echo hello-from-tunnelwing-test && whoami && uname -sr")
   echo "$output"
-  if echo "$output" | grep -q "hello-from-mytunnel-test"; then
+  if echo "$output" | grep -q "hello-from-tunnelwing-test"; then
     echo "✅ Smoke passed."
   else
     echo "❌ Smoke failed."
@@ -99,7 +99,7 @@ Commands:
   down      Stop & remove containers, networks, volumes
   logs      Tail sshd logs
   status    Show compose service status
-  smoke     ssh into sshd container, expect "hello-from-mytunnel-test"
+  smoke     ssh into sshd container, expect "hello-from-tunnelwing-test"
 EOF
 }
 

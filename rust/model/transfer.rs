@@ -5,6 +5,7 @@ use std::io::{self, BufReader};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
+// Version 1 exports must remain readable by MyTunnel as well as TunnelWing.
 const FORMAT: &str = "MyTunnel";
 const VERSION: u32 = 1;
 
@@ -22,7 +23,7 @@ impl Store {
             .is_store_file(path)
             .map_err(|e| format!("Export tunnels: {e}"))?
         {
-            return Err("Choose a different file from MyTunnel's active configuration".into());
+            return Err("Choose a different file from TunnelWing's active configuration".into());
         }
         let mut tunnels = profiles.to_vec();
         for tunnel in &mut tunnels {
@@ -76,12 +77,12 @@ pub fn read_tunnel_export(path: &Path) -> Result<Vec<Profile>, String> {
         .map_err(|e| format!("Read tunnel export: {e}"))?
         .is_file()
     {
-        return Err("Choose a MyTunnel JSON export file".into());
+        return Err("Choose a TunnelWing or MyTunnel JSON export file".into());
     }
     let document: TunnelExport = serde_json::from_reader(BufReader::new(file))
         .map_err(|e| format!("Invalid tunnel export: {e}"))?;
     if document.format != FORMAT {
-        return Err("Choose a MyTunnel JSON export file".into());
+        return Err("Choose a TunnelWing or MyTunnel JSON export file".into());
     }
     if document.version != VERSION {
         return Err(format!(
@@ -162,6 +163,9 @@ mod tests {
             0o600
         );
         let contents = fs::read_to_string(&export).unwrap();
+        let document: serde_json::Value = serde_json::from_str(&contents).unwrap();
+        assert_eq!(document["format"], "MyTunnel");
+        assert_eq!(document["version"], 1);
         assert!(!contents.contains("credential"));
         assert!(!contents.contains("private-account-reference"));
         let mut portable = manual.clone();
@@ -191,6 +195,24 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_mytunnel_v1_export_without_rewriting_it() {
+        let (dir, _, export) = workspace();
+        let original = br#"{"format":"MyTunnel","version":1,"tunnels":[{
+            "id":"dev","name":"Development","host":"bastion","user":"developer",
+            "identity":"","jump":"","tags":[],"auto_reconnect":true,"auto_start":false,
+            "forwards":[{"kind":"local","bind":"127.0.0.1","port":15432,
+                         "target":"db.internal","target_port":5432}]
+        }]}"#;
+        fs::write(&export, original).unwrap();
+        let imported = read_tunnel_export(&export).unwrap();
+        assert_eq!(imported.len(), 1);
+        assert_eq!(imported[0].id, "dev");
+        assert_eq!(imported[0].forwards[0].target, "db.internal");
+        assert_eq!(fs::read(&export).unwrap(), original);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn invalid_export_documents_reject_the_whole_batch() {
         let (dir, store, export) = workspace();
         let mut profile = sample_tunnel();
@@ -208,7 +230,10 @@ mod tests {
         invalid = document.clone();
         invalid["format"] = "other".into();
         fs::write(&export, invalid.to_string()).unwrap();
-        assert!(read_tunnel_export(&export).is_err());
+        assert_eq!(
+            read_tunnel_export(&export).unwrap_err(),
+            "Choose a TunnelWing or MyTunnel JSON export file"
+        );
         for (field, value, expected) in [
             (
                 "id",

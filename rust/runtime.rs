@@ -261,7 +261,7 @@ impl Attempt {
         let broker = if let Some(account) = &profile.credential {
             let broker = Broker::new(account)?;
             broker.configure(&mut command);
-            command.env("MYTUNNEL_ASKPASS_KIND", command::credential_kind(profile));
+            command.env("TUNNELWING_ASKPASS_KIND", command::credential_kind(profile));
             Some(broker)
         } else {
             None
@@ -491,7 +491,7 @@ impl ControlSocket {
         // short; create a fresh owner-only directory without following symlinks.
         loop {
             let ticket = NEXT.fetch_add(1, Ordering::Relaxed);
-            let dir = PathBuf::from(format!("/tmp/mytunnel-{}-{ticket:x}", std::process::id()));
+            let dir = PathBuf::from(format!("/tmp/tunnelwing-{}-{ticket:x}", std::process::id()));
             match DirBuilder::new().mode(0o700).create(&dir) {
                 Ok(()) => {
                     return Ok(Self {
@@ -740,7 +740,7 @@ mod tests {
             jump: "relay.example".into(),
             ..Profile::default()
         };
-        let mut command = common_command(&p, Path::new("/tmp/unused-mytunnel-socket"));
+        let mut command = common_command(&p, Path::new("/tmp/unused-tunnelwing-socket"));
         command.arg("-G");
         for kind in [
             ForwardKind::Local,

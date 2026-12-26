@@ -1,4 +1,4 @@
-# MyTunnel — top-level developer entry points.
+# TunnelWing — top-level developer entry points.
 #
 # Everything here is a thin wrapper over Cargo / Docker / scripts,
 # so the underlying tools remain first-class citizens.
@@ -21,13 +21,13 @@ lint:  ## Check Rust formatting and Clippy
 format:  ## Format the Rust application
 	cargo fmt
 
-app:  ## Build dist/rust/MyTunnel.app (release + ad-hoc sign)
+app:  ## Build dist/rust/TunnelWing.app (release + ad-hoc sign)
 	./scripts/make-app.sh
 
-app-open:  ## Build dist/rust/MyTunnel.app and launch it
+app-open:  ## Build dist/rust/TunnelWing.app and launch it
 	./scripts/make-app.sh --open
 
-dmg:  ## Build dist/rust/MyTunnel-<version>.dmg for distribution
+dmg:  ## Build dist/rust/TunnelWing-<version>.dmg for distribution
 	./scripts/make-dmg.sh
 
 dmg-open:  ## Build DMG and open it in Finder

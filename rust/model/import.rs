@@ -483,7 +483,7 @@ mod tests {
 
     #[test]
     fn ssh_preview_preserves_source_and_never_runs_match_exec() {
-        let dir = std::env::temp_dir().join(format!("mytunnel-ssh-{}", fresh_id()));
+        let dir = std::env::temp_dir().join(format!("tunnelwing-ssh-{}", fresh_id()));
         fs::create_dir(&dir).unwrap();
         let root = dir.join("config");
         let included = dir.join("extra.conf");
@@ -514,7 +514,7 @@ mod tests {
 
     #[test]
     fn legacy_swiftdata_inline_encoding_and_wal_protection() {
-        let dir = std::env::temp_dir().join(format!("mytunnel-legacy-{}", fresh_id()));
+        let dir = std::env::temp_dir().join(format!("tunnelwing-legacy-{}", fresh_id()));
         fs::create_dir(&dir).unwrap();
         let path = dir.join("legacy ? database.sqlite");
         // Layout and inline data tag obtained from a SwiftData ModelContainer

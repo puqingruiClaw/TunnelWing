@@ -36,7 +36,7 @@ fn stream(port: u16) -> TcpStream {
 }
 
 fn verify_echo(stream: &mut TcpStream) {
-    let payload = b"mytunnel: e2e encrypted forwarding\n";
+    let payload = b"tunnelwing: e2e encrypted forwarding\n";
     stream.write_all(payload).unwrap();
     let mut received = vec![0; payload.len()];
     stream.read_exact(&mut received).unwrap();
@@ -80,7 +80,7 @@ fn fixture_profile(config: &Path, alias: &str) -> Profile {
 #[test]
 #[ignore = "run scripts/test-rust-ssh.py with AsyncSSH installed"]
 fn openssh_data_and_lifecycle() {
-    let dir = PathBuf::from(std::env::var_os("MYTUNNEL_SSH_FIXTURE").expect("fixture directory"));
+    let dir = PathBuf::from(std::env::var_os("TUNNELWING_SSH_FIXTURE").expect("fixture directory"));
     let target: u16 = std::fs::read_to_string(dir.join("port"))
         .unwrap()
         .trim()
@@ -210,7 +210,7 @@ fn openssh_data_and_lifecycle() {
 #[ignore = "run scripts/test-rust-ssh.py with the isolated SSH fixture"]
 fn openssh_transport_statistics_exclude_forwarded_sockets() {
     use crate::runtime::traffic::Sampler;
-    let dir = PathBuf::from(std::env::var_os("MYTUNNEL_SSH_FIXTURE").unwrap());
+    let dir = PathBuf::from(std::env::var_os("TUNNELWING_SSH_FIXTURE").unwrap());
     let target = std::fs::read_to_string(dir.join("port"))
         .unwrap()
         .trim()
@@ -281,7 +281,7 @@ impl Drop for TerminalSession {
 #[test]
 #[ignore = "run scripts/test-rust-ssh.py with the isolated SSH fixture"]
 fn openssh_terminal_command_replays_confirmed_forwards() {
-    let dir = PathBuf::from(std::env::var_os("MYTUNNEL_SSH_FIXTURE").unwrap());
+    let dir = PathBuf::from(std::env::var_os("TUNNELWING_SSH_FIXTURE").unwrap());
     let read_port = |name| {
         std::fs::read_to_string(dir.join(name))
             .unwrap()

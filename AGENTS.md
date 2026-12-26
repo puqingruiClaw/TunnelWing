@@ -1,6 +1,6 @@
-# MyTunnel project guidelines
+# TunnelWing project guidelines
 
-MyTunnel manages SSH port forwarding on macOS 14 and later. Cargo builds the Rust application. AppKit provides the main window and menu bar, and the system OpenSSH client establishes connections.
+TunnelWing manages SSH port forwarding on macOS 14 and later. Cargo builds the Rust application. AppKit provides the main window and menu bar, and the system OpenSSH client establishes connections.
 
 ## Repository layout
 
@@ -16,7 +16,7 @@ MyTunnel manages SSH port forwarding on macOS 14 and later. Cargo builds the Rus
 - Report a tunnel as connected only after OpenSSH confirms forwarding. When stopping, retrying, or quitting, reap the connection's child process and its jump-host processes.
 - SSH configuration import enumerates host aliases. The system OpenSSH client reads the selected trusted file when connecting. Changes to configuration handling must cover both imported and manually configured forwarding rules.
 - Store passwords and private-key passphrases in the login keychain. Configuration files contain references. The askpass helper supplies credentials only to verified processes started for the current connection.
-- Set `MYTUNNEL_DATA_DIR` to isolate test configuration from user data. Import legacy SwiftData databases explicitly in read-only mode. Save new configuration with atomic writes that detect conflicts.
+- Set `TUNNELWING_DATA_DIR` to isolate test configuration from user data. Keep the original MyTunnel store, Keychain service, notification preferences, and version 1 export format compatible. Import legacy SwiftData databases explicitly in read-only mode. Save new configuration with atomic writes that detect conflicts.
 
 ## Verification
 
@@ -26,4 +26,4 @@ For connection, credential, or lifecycle changes, run `python3 scripts/test-rust
 
 ## Further reading
 
-[User guide](docs/guides/rust-app.md) · [Migrate from an earlier version](docs/guides/rust-app.md#migrate-from-the-swift-version-of-mytunnel) · [Project status and verification](ROADMAP.md) · [Archived Swift Beta design](docs/archive/swift-beta/DESIGN.md)
+[User guide](docs/guides/rust-app.md) · [Upgrade from MyTunnel](docs/guides/rust-app.md#upgrade-from-mytunnel) · [Migrate from Swift](docs/guides/rust-app.md#migrate-from-the-swift-version-of-mytunnel) · [Project status and verification](ROADMAP.md) · [Archived Swift Beta design](docs/archive/swift-beta/DESIGN.md)

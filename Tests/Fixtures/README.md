@@ -1,4 +1,4 @@
-# MyTunnel test fixtures
+# TunnelWing test fixtures
 
 This directory contains the fixed keys and configuration used by the local Docker SSH service and `make sshd-smoke`. The Rust loopback integration tests generate their own temporary keys.
 
@@ -30,13 +30,13 @@ Tests/Fixtures/
 
 ```bash
 # Client key
-ssh-keygen -t ed25519 -N "" -C "mytunnel-test-tester@local" \
+ssh-keygen -t ed25519 -N "" -C "tunnelwing-test-tester@local" \
   -f Tests/Fixtures/ssh-keys/tester_ed25519
 
 # Host keys
-ssh-keygen -t ed25519 -N "" -C "mytunnel-test-sshd-host" \
+ssh-keygen -t ed25519 -N "" -C "tunnelwing-test-sshd-host" \
   -f Tests/Fixtures/sshd-host-keys/ssh_host_ed25519_key
-ssh-keygen -t rsa -b 3072 -N "" -C "mytunnel-test-sshd-host" \
+ssh-keygen -t rsa -b 3072 -N "" -C "tunnelwing-test-sshd-host" \
   -f Tests/Fixtures/sshd-host-keys/ssh_host_rsa_key
 ```
 

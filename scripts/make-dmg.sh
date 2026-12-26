@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/make-dmg.sh
 #
-# Package dist/rust/MyTunnel.app as dist/rust/MyTunnel-<version>.dmg for distribution.
+# Package dist/rust/TunnelWing.app as dist/rust/TunnelWing-<version>.dmg for distribution.
 #
 # Packaging notes:
 # - The script uses hdiutil and ditto, which ship with macOS.
@@ -11,17 +11,17 @@
 #   The disk image preserves that signature. hdiutil verifies the image.
 #   The packaging process does not submit the app for Apple notarization.
 #   Set CODESIGN_ID for make-app.sh to choose a signing identity.
-# - The image contains MyTunnel.app and an Applications symlink.
+# - The image contains TunnelWing.app and an Applications symlink.
 #   Drag the app to Applications to install it.
 #
 # Usage:
 #   scripts/make-dmg.sh              # Run make-app.sh, then build the image
-#   scripts/make-dmg.sh --no-build   # Package the existing dist/rust/MyTunnel.app
+#   scripts/make-dmg.sh --no-build   # Package the existing dist/rust/TunnelWing.app
 #   scripts/make-dmg.sh --open       # Open the finished image
 #
 # Environment:
-#   APP_VERSION   Version (default: read from dist/rust/MyTunnel.app/Contents/Info.plist)
-#   DMG_NAME      Volume name (default: "MyTunnel Installer")
+#   APP_VERSION   Version (default: read from dist/rust/TunnelWing.app/Contents/Info.plist)
+#   DMG_NAME      Volume name (default: "TunnelWing Installer")
 
 set -euo pipefail
 
@@ -29,10 +29,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 # --- Constants ---
-APP_NAME="MyTunnel"
+APP_NAME="TunnelWing"
 DIST_DIR="dist/rust"
 APP_PATH="${DIST_DIR}/${APP_NAME}.app"
-DMG_VOLNAME="${DMG_NAME:-MyTunnel Installer}"
+DMG_VOLNAME="${DMG_NAME:-TunnelWing Installer}"
 
 # --- Arguments ---
 DO_BUILD=1
@@ -72,7 +72,7 @@ echo "   output        : $DMG_FINAL"
 echo
 
 # Assemble and verify in a temporary directory before replacing the artifact.
-STAGE_DIR="$(mktemp -d -t mytunnel-dmg)"
+STAGE_DIR="$(mktemp -d -t tunnelwing-dmg)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 mkdir "$STAGE_DIR/content"
 ditto "$APP_PATH" "$STAGE_DIR/content/$APP_NAME.app"
@@ -88,10 +88,10 @@ echo "✅ Packaged $DMG_FINAL ($DMG_SIZE)"
 echo
 echo "Installation instructions to include with the DMG:"
 echo "────────────────────────────────────────────────────"
-echo "1. Double-click MyTunnel-${APP_VERSION}.dmg to mount it."
-echo "2. Drag MyTunnel to Applications."
+echo "1. Double-click TunnelWing-${APP_VERSION}.dmg to mount it."
+echo "2. Drag TunnelWing to Applications."
 echo "3. If Gatekeeper blocks the first launch, open Applications in Finder,"
-echo "   right-click MyTunnel.app, choose Open, and confirm Open in the dialog."
+echo "   right-click TunnelWing.app, choose Open, and confirm Open in the dialog."
 echo "   After the first approval, double-click the app to open it normally."
 echo "4. Requires an Apple Silicon Mac with macOS 14 Sonoma or later."
 echo "────────────────────────────────────────────────────"

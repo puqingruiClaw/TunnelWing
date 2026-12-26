@@ -1,4 +1,4 @@
-# MyTunnel Docker Compose test services
+# TunnelWing Docker Compose test services
 #
 # Isolated sshd and HTTP target for local SSH login and forwarding tests.
 #
@@ -17,16 +17,16 @@
 #   target-http   nginx on port 80 inside the Compose network, used to verify
 #                 local forwarding (-L 8080:target-http:80) and the SOCKS proxy.
 #
-# The mytunnel_test bridge publishes no host port for target-http. Tests reach the
+# The tunnelwing_test bridge publishes no host port for target-http. Tests reach the
 # target through sshd so that a successful request exercises the SSH tunnel.
 
-name: mytunnel-test
+name: tunnelwing-test
 
 services:
   sshd:
     image: linuxserver/openssh-server:9.7_p1-r4-ls171
-    container_name: mytunnel-test-sshd
-    hostname: mytunnel-sshd
+    container_name: tunnelwing-test-sshd
+    hostname: tunnelwing-sshd
     restart: "no"
     environment:
       - PUID=1000
@@ -63,11 +63,11 @@ services:
       retries: 10
       start_period: 5s
     networks:
-      - mytunnel_test
+      - tunnelwing_test
 
   target-http:
     image: nginx:1.27-alpine
-    container_name: mytunnel-test-target
+    container_name: tunnelwing-test-target
     hostname: target-http
     restart: "no"
     # Keep the target off host ports so clients reach it through the SSH tunnel.
@@ -77,9 +77,9 @@ services:
       timeout: 2s
       retries: 5
     networks:
-      - mytunnel_test
+      - tunnelwing_test
 
 networks:
-  mytunnel_test:
+  tunnelwing_test:
     driver: bridge
-    name: mytunnel_test
+    name: tunnelwing_test

@@ -237,9 +237,14 @@ impl Store {
     }
 
     pub fn open() -> Result<Self, String> {
-        let dir = match std::env::var_os("MYTUNNEL_DATA_DIR") {
-            Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-            _ => PathBuf::from(std::env::var_os("HOME").ok_or("Missing home directory")?)
+        // MyTunnel and TunnelWing share a store, including the saved language.
+        let override_dir = ["TUNNELWING_DATA_DIR", "MYTUNNEL_DATA_DIR"]
+            .into_iter()
+            .filter_map(std::env::var_os)
+            .find(|dir| !dir.is_empty());
+        let dir = match override_dir {
+            Some(dir) => PathBuf::from(dir),
+            None => PathBuf::from(std::env::var_os("HOME").ok_or("Missing home directory")?)
                 .join("Library/Application Support/MyTunnel/Rust"),
         };
         Self::at(dir)
@@ -315,7 +320,7 @@ impl Store {
 }
 
 fn write_private_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_file_name(format!(".mytunnel-{}.tmp", fresh_id()));
+    let tmp = path.with_file_name(format!(".tunnelwing-{}.tmp", fresh_id()));
     let mut output = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -395,7 +400,7 @@ mod tests {
 
     #[test]
     fn stale_writer_and_broken_store_cannot_overwrite() {
-        let dir = std::env::temp_dir().join(format!("mytunnel-model-{}", fresh_id()));
+        let dir = std::env::temp_dir().join(format!("tunnelwing-model-{}", fresh_id()));
         let mut a = Store::at(dir.clone()).unwrap();
         let mut b = Store::at(dir.clone()).unwrap();
         assert!(a.load().unwrap().is_empty());

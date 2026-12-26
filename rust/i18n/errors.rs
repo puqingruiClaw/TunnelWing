@@ -4,12 +4,12 @@ use super::Lang;
 // the presentation boundary so OS details and user-provided names stay intact.
 const ERRORS: &[(&str, &str)] = &[
     (
-        "请选择 MyTunnel 正在使用的配置文件以外的位置",
-        "Choose a different file from MyTunnel's active configuration",
+        "请选择 TunnelWing 正在使用的配置文件以外的位置",
+        "Choose a different file from TunnelWing's active configuration",
     ),
     (
-        "请选择 MyTunnel 导出的 JSON 文件",
-        "Choose a MyTunnel JSON export file",
+        "请选择 TunnelWing 或 MyTunnel 导出的 JSON 文件",
+        "Choose a TunnelWing or MyTunnel JSON export file",
     ),
     (
         "隧道导出文件不能包含钥匙串引用",
@@ -108,8 +108,8 @@ const ERRORS: &[(&str, &str)] = &[
         "Unsupported external or invalid SwiftData payload",
     ),
     (
-        "系统通知需要从 MyTunnel.app 启动",
-        "Launch MyTunnel.app to enable system notifications",
+        "系统通知需要从 TunnelWing.app 启动",
+        "Launch TunnelWing.app to enable system notifications",
     ),
     (
         "请输入一行有效的密码或私钥口令",

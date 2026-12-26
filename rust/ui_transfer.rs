@@ -56,7 +56,7 @@ impl Delegate {
         let filename = if selected_only {
             format!("{}.json", profiles[0].name.replace(['/', ':'], "-"))
         } else {
-            "MyTunnel.json".into()
+            "TunnelWing.json".into()
         };
         panel.setNameFieldStringValue(&string(&filename));
         panel.setMessage(Some(&string(tr(
@@ -199,7 +199,7 @@ fn confirm_import(mtm: MainThreadMarker, source: ImportSource, profiles: &[Profi
             let mut notes = Vec::new();
             if startup > 0 {
                 notes.push(match lang() {
-                    Lang::Zh => format!("{startup} 条隧道将在下次启动 MyTunnel 时自动连接。"),
+                    Lang::Zh => format!("{startup} 条隧道将在下次启动 TunnelWing 时自动连接。"),
                     Lang::En => {
                         format!("Tunnels set to connect on the next app launch: {startup}.")
                     }

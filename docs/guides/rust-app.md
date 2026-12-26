@@ -1,14 +1,26 @@
-# MyTunnel user guide
+# TunnelWing user guide
 
-MyTunnel manages SSH tunnels from the macOS main window and menu bar. The disk image contains the complete application, which uses the system OpenSSH client. Development builds are ad-hoc signed and have not been notarized by Apple.
+TunnelWing manages SSH tunnels from the macOS main window and menu bar. The disk image contains the complete application, which uses the system OpenSSH client. Development builds are ad-hoc signed and have not been notarized by Apple.
 
-![Tunnel list, connection controls, and local forwarding rules in the MyTunnel main window](rust-main-window.png)
+![Tunnel list, connection controls, and local forwarding rules in the TunnelWing main window](rust-main-window.png)
+
+## Upgrade from MyTunnel
+
+TunnelWing is the new name for MyTunnel starting with version 0.2.0. If you used the Rust app, your saved tunnels are ready to use. You do not need to export or import them.
+
+1. Note which tunnels are running, then quit MyTunnel. Quitting closes the SSH connections. Running both apps at once can cause port conflicts.
+2. Open the new DMG and drag `TunnelWing.app` to Applications. The new name means the installer leaves `MyTunnel.app` in place. Update any login items or scripts that launch the old app.
+3. Open TunnelWing. Tunnels with **Connect on launch** start automatically. Reconnect other tunnels as needed. Check that the forwarding rules you use are listed under **Confirmed Forwards**.
+
+Both versions read the same `~/Library/Application Support/MyTunnel/Rust/` directory. Leave it in place even if you remove the old application. It contains the profiles and language choice. TunnelWing keeps the notification preference and looks up existing passwords and passphrases in the same login keychain. macOS may ask you to authorize access again.
+
+If your profiles are in the original Swift app, follow [the Swift migration steps](#migrate-from-the-swift-version-of-mytunnel) instead.
 
 ## Switch the interface language
 
 Open **Language** in the application menu or the menu bar icon's menu. Choose **Simplified Chinese** or **English**. Open windows and the session log switch immediately. Active tunnels keep running, and the editor preserves unsaved changes.
 
-On first launch, MyTunnel uses whichever of Chinese or English appears first in your macOS preferred languages. It defaults to English if neither appears. Your manual selection persists across launches. macOS controls the language of system buttons in file pickers and permission dialogs.
+On first launch, TunnelWing uses whichever of Chinese or English appears first in your macOS preferred languages. It defaults to English if neither appears. Your manual selection persists across launches. macOS controls the language of system buttons in file pickers and permission dialogs.
 
 ## Create your first tunnel
 
@@ -34,9 +46,9 @@ Select a tunnel and choose **… → Duplicate…**. The editor opens a separate
 
 Choose **… → Export…** in a tunnel’s details to save that tunnel as JSON. To back up the full list, choose **File → Export All Tunnels…** or click the up-arrow button above the list. The export includes tunnels hidden by the current search.
 
-Choose **File → Import Tunnels…** or click the down-arrow button and select a MyTunnel JSON export. MyTunnel adds new tunnels and skips IDs already in your list, preserving your local edits. If the file includes SSH configuration paths or tunnels that connect on launch, review the confirmation before importing.
+Choose **File → Import Tunnels…** or click the down-arrow button and select a TunnelWing or MyTunnel JSON export. TunnelWing adds new tunnels and skips IDs already in your list, preserving your local edits. If the file includes SSH configuration paths or tunnels that connect on launch, review the confirmation before importing.
 
-Copies and JSON exports carry settings. For tunnels that used a Keychain password or key passphrase, enter it under **Advanced** on the copy or imported tunnel. When moving between Macs, provide private keys and trusted SSH configuration files at the referenced paths.
+The default filename for a full export is `TunnelWing.json`. It retains the `MyTunnel` format identifier so versions that support MyTunnel JSON exports can still open it. Copies and JSON exports carry settings. For tunnels that used a Keychain password or key passphrase, enter it under **Advanced** on the copy or imported tunnel. When moving between Macs, provide private keys and trusted SSH configuration files at the referenced paths.
 
 ## Forwarding rules
 
@@ -50,7 +62,7 @@ When you enter only a port, the listen address defaults to `127.0.0.1` and the d
 
 ## Use an existing SSH configuration
 
-Choose **File → Import SSH Config…** and select a trusted configuration file. MyTunnel previews explicitly named hosts and retains the alias and source path. At connection time, OpenSSH reads the file's `Include`, `ProxyJump`, identity files, and forwarding rules. Keep the file at its original path.
+Choose **File → Import SSH Config…** and select a trusted configuration file. TunnelWing previews explicitly named hosts and retains the alias and source path. At connection time, OpenSSH reads the file's `Include`, `ProxyJump`, identity files, and forwarding rules. Keep the file at its original path.
 
 If an alias already defines forwarding rules, the editor indicates that it will use the SSH file's rules. Save and connect directly. If the file defines only a host, select it and choose **Edit → Add Rule**. The preview does not execute commands. During connection, OpenSSH can execute local commands specified by the trusted configuration.
 
@@ -60,7 +72,7 @@ Select a tunnel and choose **… → SSH Command… → Copy Command**. Compare 
 
 Imported tunnels use their original host alias and configuration file. After connecting, check **Confirmed Forwards** in the details for each listen address, port, and destination, including rules inherited through `Include`. Running the command in Terminal reads the file as it exists at that moment. A `RemoteForward` configured with port 0 requests a new port on each run.
 
-To reproduce a connection in Terminal, copy the command and disconnect the app's tunnel to release its listen ports. If the app uses a keychain password or private-key passphrase, enter it at the terminal prompt. MyTunnel manages automatic reconnection.
+To reproduce a connection in Terminal, copy the command and disconnect the app's tunnel to release its listen ports. If the app uses a keychain password or private-key passphrase, enter it at the terminal prompt. TunnelWing manages automatic reconnection.
 
 ## Menu bar, reconnection, and diagnostics
 
@@ -76,7 +88,7 @@ Choose **… → Session Log…** in a tunnel’s details to filter by its curre
 
 ## Migrate from the Swift version of MyTunnel
 
-Quit the Swift version first. In the new app, choose **File → Import Legacy MyTunnel Profiles…** and select `~/Library/Application Support/MyTunnel/store.sqlite`. Confirm the preview to write the configured tunnels to the new store. Repeated imports skip identical records.
+Quit the Swift version first. In the new app, choose **File → Import MyTunnel Swift Database…** and select `~/Library/Application Support/MyTunnel/store.sqlite`. Confirm the preview to write the configured tunnels to the new store. Repeated imports skip identical records.
 
 The new store is `~/Library/Application Support/MyTunnel/Rust/profiles.json`. The original database stays intact. Passwords and passphrases remain in the login keychain. macOS may ask you to authorize the new app to use an existing entry.
 

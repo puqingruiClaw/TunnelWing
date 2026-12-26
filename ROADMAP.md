@@ -1,8 +1,8 @@
-# MyTunnel project status
+# TunnelWing project status
 
 ## Current stage
 
-MyTunnel 0.1.5 keeps the enabled sidebar switch in the system accent color when another app has focus. The session overview shows first-hop TCP latency, transfer rates, and byte totals. MyTunnel also supports editable tunnel copies, JSON import and export, English and Simplified Chinese, and migration from the legacy database. [User guide](docs/guides/rust-app.md)
+TunnelWing 0.2.0 introduces the new name and a silver tunnel icon with an amber light trail. Upgrades from the Rust version of MyTunnel reuse saved tunnels, language and notification preferences, and Keychain references. Version 1 JSON exports remain compatible in both directions. [Upgrade instructions](docs/guides/rust-app.md#upgrade-from-mytunnel)
 
 Run `make test`, `make lint`, and `python3 scripts/test-rust-ssh.py` for local Rust verification.
 
@@ -16,6 +16,7 @@ The current local build targets Apple Silicon. It requires macOS 14 or later and
 
 ## Recently completed
 
+- 2026-12-26 11:29 Renamed the macOS app, Rust package, test tooling, and disk image to TunnelWing. Kept the bundle identifier and the original data location. The new `TUNNELWING_DATA_DIR` override takes precedence when nonempty. Existing `MYTUNNEL_DATA_DIR` overrides still work.
 - 2026-12-02 20:07 Fixed the background appearance of **Enable all tunnels** in light and dark mode. The native switch still handles keyboard and accessibility actions.
 - 2026-12-02 18:49 Added batch connect and disconnect across search results and grouped the selected connection’s controls, transport statistics, and forwarding endpoints. [Session activity](docs/guides/rust-app.md#control-all-tunnels-and-read-session-activity)
 - 2026-12-02 12:57 Aligned the tunnel list and forwarding columns and added connection status dots. Added editable tunnel copies and JSON transfer for one tunnel or the full list. [Saved tunnels guide](docs/guides/rust-app.md#copy-and-transfer-saved-tunnels)
@@ -31,6 +32,7 @@ The current local build targets Apple Silicon. It requires macOS 14 or later and
 
 ## Recent verification
 
+- 2026-12-26 11:29 Verified the 0.2.0 candidate with 39 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Checked the arm64 app on the read-only DMG with an isolated home directory and both data directory overrides. Each run opened four connections, transferred 512 KiB, and released its ports on quit. An isolated AppKit build exercised the renamed menu bar actions and both languages. The 0.1.5 and 0.2.0 storage modules read each other’s profiles and produced byte-identical exports from the same sample.
 - 2026-12-02 20:27 The 0.1.5 candidate passed 38 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Verified the Apple Silicon DMG, app signature, version, and Applications link. The mounted app opened a window and quit normally with an isolated store.
 - 2026-12-02 18:57 Verified the 0.1.4 Apple Silicon release candidate with 37 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Mounted the DMG read-only, checked the signature, version, architecture, and Applications link, and launched and quit its app with an isolated store.
 - 2026-12-02 18:49 Passed 37 regular tests, four OpenSSH loopback tests, formatting, and strict Clippy. Transferred 64 KiB through both a direct and a jump-host tunnel and checked directional byte deltas, rates, and RTT. Verified the native switch across filtered profiles, port release, English and Chinese layouts, and light and dark appearances. Opened and quit the signed local preview with an isolated store.
