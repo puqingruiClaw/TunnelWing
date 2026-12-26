@@ -4,7 +4,7 @@
 
 Manage SSH tunnels from the macOS menu bar. TunnelWing uses the same OpenSSH client as Terminal, so it can reuse your host aliases, private keys, and jump hosts. The native interface is built with Rust and AppKit.
 
-**Upgrading from MyTunnel?** Quit MyTunnel before opening TunnelWing. Version 0.2.0 uses your existing Rust profiles, language setting, and Keychain references. [Upgrade instructions](docs/guides/rust-app.md#upgrade-from-mytunnel)
+**Upgrading from MyTunnel?** Quit MyTunnel before opening TunnelWing. TunnelWing uses your existing Rust profiles, language setting, and Keychain references. [Upgrade instructions](docs/guides/rust-app.md#upgrade-from-mytunnel)
 
 ![TunnelWing's main window with tunnel search by name, host, or tag, forwarding rules, and connection controls](docs/guides/rust-main-window.png)
 
@@ -28,7 +28,9 @@ Choose **TunnelWing → Language → English** or **Simplified Chinese** to swit
 
 To create a tunnel manually, enter `user@host` or an SSH alias in **SSH address**, add a forwarding rule, and save. The name defaults to the hostname. The **Advanced** tab contains the SSH port, jump hosts, private key, and reconnect settings. [Create and edit tunnels](docs/guides/rust-app.md#create-your-first-tunnel)
 
-Use **Enable all tunnels** above the search field to connect or disconnect the full list. Select a tunnel to see its first-hop latency, live transfer rates, and session totals.
+Use **Enable all tunnels** above the search field to start or stop the full list. The switch stays on while any tunnel is connecting, connected, or waiting to retry. To start the remaining tunnels without interrupting active connections, choose **Connect Remaining Tunnels** from the menu bar icon.
+
+Resize the main window to see more tunnels and forwarding rules. Select a tunnel to see its first-hop latency, live transfer rates, and session totals.
 
 Open **…** in the tunnel details and choose **Duplicate…** to edit a copy or **Export…** to save that tunnel as JSON. Use the **File** menu to export all tunnels or import a saved file. [Copy and transfer saved tunnels](docs/guides/rust-app.md#copy-and-transfer-saved-tunnels)
 

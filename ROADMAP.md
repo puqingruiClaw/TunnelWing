@@ -2,7 +2,9 @@
 
 ## Current stage
 
-TunnelWing 0.2.0 introduces the new name and a silver tunnel icon with an amber light trail. Upgrades from the Rust version of MyTunnel reuse saved tunnels, language and notification preferences, and Keychain references. Version 1 JSON exports remain compatible in both directions. [Upgrade instructions](docs/guides/rust-app.md#upgrade-from-mytunnel)
+TunnelWing 0.2.1 keeps the master switch on while any tunnel is active and lets you resize the main window. Use **Connect Remaining Tunnels** from the menu bar icon to start the rest without interrupting active connections. [Tunnel controls](docs/guides/rust-app.md#control-all-tunnels-and-read-session-activity)
+
+Upgrades from the Rust version of MyTunnel reuse saved tunnels, language and notification preferences, and Keychain references. Version 1 JSON exports remain compatible in both directions. [Upgrade instructions](docs/guides/rust-app.md#upgrade-from-mytunnel)
 
 Run `make test`, `make lint`, and `python3 scripts/test-rust-ssh.py` for local Rust verification.
 
@@ -16,6 +18,7 @@ The current local build targets Apple Silicon. It requires macOS 14 or later and
 
 ## Recently completed
 
+- 2026-12-26 12:31 Fixed the switch state when disconnecting a single tunnel, added **Connect Remaining Tunnels**, and made the main window resizable. The tunnel list and forwarding details expand with the window.
 - 2026-12-26 11:29 Renamed the macOS app, Rust package, test tooling, and disk image to TunnelWing. Kept the bundle identifier and the original data location. The new `TUNNELWING_DATA_DIR` override takes precedence when nonempty. Existing `MYTUNNEL_DATA_DIR` overrides still work.
 - 2026-12-02 20:07 Fixed the background appearance of **Enable all tunnels** in light and dark mode. The native switch still handles keyboard and accessibility actions.
 - 2026-12-02 18:49 Added batch connect and disconnect across search results and grouped the selected connection’s controls, transport statistics, and forwarding endpoints. [Session activity](docs/guides/rust-app.md#control-all-tunnels-and-read-session-activity)
@@ -32,6 +35,7 @@ The current local build targets Apple Silicon. It requires macOS 14 or later and
 
 ## Recent verification
 
+- 2026-12-26 12:56 Verified 0.2.1 (build 51) with 40 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Checked the ad-hoc signature and arm64 bundle on the read-only DMG. The mounted app transferred 512 KiB through two test tunnels, kept a third idle, and left the isolated profiles unchanged.
 - 2026-12-26 11:29 Verified the 0.2.0 candidate with 39 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Checked the arm64 app on the read-only DMG with an isolated home directory and both data directory overrides. Each run opened four connections, transferred 512 KiB, and released its ports on quit. An isolated AppKit build exercised the renamed menu bar actions and both languages. The 0.1.5 and 0.2.0 storage modules read each other’s profiles and produced byte-identical exports from the same sample.
 - 2026-12-02 20:27 The 0.1.5 candidate passed 38 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Verified the Apple Silicon DMG, app signature, version, and Applications link. The mounted app opened a window and quit normally with an isolated store.
 - 2026-12-02 18:57 Verified the 0.1.4 Apple Silicon release candidate with 37 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Mounted the DMG read-only, checked the signature, version, architecture, and Applications link, and launched and quit its app with an isolated store.

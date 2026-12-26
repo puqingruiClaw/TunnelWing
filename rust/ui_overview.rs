@@ -16,6 +16,8 @@ impl Metrics {
         add(root, &panel);
         let title = label(&panel, "", rect(0., 85., 265., 23.), 15., true);
         let availability = label(&panel, "", rect(268., 86., 276., 18.), 11., false);
+        let stretch = NSAutoresizingMaskOptions::ViewWidthSizable;
+        availability.setAutoresizingMask(stretch);
         availability.setAlignment(NSTextAlignment::Right);
         muted(&availability);
         let surface = rounded_fill(
@@ -26,32 +28,45 @@ impl Metrics {
         );
         surface.setBorderColor(&NSColor::separatorColor());
         surface.setBorderWidth(0.5);
-        for x in [181., 362.] {
-            rounded_fill(
-                &panel,
-                rect(x, 13., 0.5, 50.),
-                0.,
-                &NSColor::separatorColor(),
+        surface.setAutoresizingMask(stretch);
+        // Scale each third proportionally while keeping its padding and divider fixed.
+        let width = panel.bounds().size.width / 3.;
+        let columns = [0., width, 2. * width].map(|x| {
+            let column = NSView::initWithFrame(NSView::alloc(root.mtm()), rect(x, 0., width, 76.));
+            column.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewMinXMargin
+                    | stretch
+                    | NSAutoresizingMaskOptions::ViewMaxXMargin,
             );
-        }
-        let columns = [16., 197., 378.];
-        let labels = columns.map(|x| {
-            let field = label(&panel, "", rect(x, 51., 151., 17.), 11., false);
-            muted(&field);
-            field
+            add(&panel, &column);
+            if x > 0. {
+                rounded_fill(
+                    &column,
+                    rect(0., 13., 0.5, 50.),
+                    0.,
+                    &NSColor::separatorColor(),
+                );
+            }
+            column
         });
-        let values = columns.map(|x| {
-            let field = label(&panel, "", rect(x, 23., 151., 30.), 22., true);
+        let fields = |y, height, size, bold| {
+            columns.each_ref().map(|column| {
+                let field = label(column, "", rect(16., y, width - 30., height), size, bold);
+                field.setAutoresizingMask(stretch);
+                field
+            })
+        };
+        let labels = fields(51., 17., 11., false);
+        let values = fields(23., 30., 22., true);
+        let details = fields(6., 17., 11., false);
+        for field in labels.iter().chain(&details) {
+            muted(field);
+        }
+        for field in &values {
             field.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
                 22., 0.25,
             )));
-            field
-        });
-        let details = columns.map(|x| {
-            let field = label(&panel, "", rect(x, 6., 151., 17.), 11., false);
-            muted(&field);
-            field
-        });
+        }
         Self {
             panel,
             title,

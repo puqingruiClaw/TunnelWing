@@ -36,7 +36,11 @@ New profiles select **Require a known host key** by default. Before the first co
 
 ## Control all tunnels and read session activity
 
-Use **Enable all tunnels** above the search field to start every saved tunnel, including entries hidden by a search. If some are already running, the switch starts the rest. Switching it off stops the group and cancels pending retries. The count shows how many connections OpenSSH has confirmed. Each profile retains its own **Connect on launch** setting.
+Turn on **Enable all tunnels** above the search field to start every saved tunnel, including entries hidden by a search. The switch stays on while any tunnel is connecting, connected, or waiting to retry. The count shows only connections confirmed by OpenSSH.
+
+For example, if you disconnect one of three active tunnels, the count drops to two and the switch stays on. Choose **Connect Remaining Tunnels** from the menu bar icon to start the others without interrupting active connections. Turning the switch off stops all tunnels and cancels pending retries. Each profile keeps its own **Connect on launch** setting.
+
+Drag a corner of the main window to resize it. A taller window shows more tunnels and forwarding rules. A wider window gives the connection details and activity columns more space.
 
 Select a connected tunnel to see its first-hop TCP round-trip time, total bytes received and sent, and current transfer rates. For a direct connection the first hop is the SSH host. With a jump host it is the first TCP peer. Totals include SSH protocol overhead and start again on each connection. Rates appear after two samples. A shared proxy or another transport that macOS cannot attribute to this tunnel shows **Statistics unavailable**.
 

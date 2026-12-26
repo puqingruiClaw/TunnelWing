@@ -437,13 +437,20 @@ impl Chrome {
     fn new(d: &Delegate) -> Self {
         let mtm = d.mtm();
         let window = make_window(mtm, "TunnelWing", 852., 494.);
+        window.setStyleMask(window.styleMask() | NSWindowStyleMask::Resizable);
+        window.setContentMinSize(NSSize::new(760., 440.));
         window.setDelegate(Some(ProtocolObject::from_ref(d)));
+        let top = NSAutoresizingMaskOptions::ViewMinYMargin;
+        let right = NSAutoresizingMaskOptions::ViewMinXMargin;
+        let width = NSAutoresizingMaskOptions::ViewWidthSizable;
+        let height = NSAutoresizingMaskOptions::ViewHeightSizable;
         let root = window.contentView().expect("window content view");
         let sidebar = NSVisualEffectView::initWithFrame(
             NSVisualEffectView::alloc(mtm),
             rect(0., 0., 252., 494.),
         );
         sidebar.setMaterial(NSVisualEffectMaterial::Sidebar);
+        sidebar.setAutoresizingMask(height);
         add(&root, &sidebar);
         let sidebar_title = label(&sidebar, "", rect(20., 445., 143., 31.), 24., true);
         let import_tunnels = transfer::sidebar_button(
@@ -489,15 +496,29 @@ impl Chrome {
             sel!(filterProfiles:),
             rect(15., 350., 221., 25.),
         );
+        let header: [&NSView; 8] = [
+            &sidebar_title,
+            &import_tunnels,
+            &export_tunnels,
+            &count,
+            &all_label,
+            &all_switch,
+            &inactive_switch_tint,
+            &query,
+        ];
+        for view in header {
+            view.setAutoresizingMask(top);
+        }
         let scroll =
             NSScrollView::initWithFrame(NSScrollView::alloc(mtm), rect(9., 61., 235., 282.));
+        scroll.setAutoresizingMask(height);
         scroll.setDrawsBackground(false);
         scroll.setHasVerticalScroller(true);
         scroll.setAutohidesScrollers(true);
         let list_frame = NSRect::new(NSPoint::ZERO, scroll.contentSize());
         let rows: Object<ProfileRows> =
             unsafe { msg_send![ProfileRows::alloc(mtm), initWithFrame: list_frame] };
-        rows.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+        rows.setAutoresizingMask(width);
         scroll.setDocumentView(Some(&rows));
         add(&sidebar, &scroll);
         let new_tunnel = action(
@@ -516,10 +537,12 @@ impl Chrome {
         );
 
         let state_dot = rounded_fill(&root, rect(282., 453., 8., 8.), 4., &status_color("Idle"));
+        state_dot.setAutoresizingMask(top);
         let state = label(&root, "", rect(296., 446., 294., 21.), 12., true);
         let title = label(&root, "", rect(279., 391., 545., 43.), 29., true);
         let endpoint = label(&root, "", rect(280., 364., 544., 25.), 14., false);
         for field in [&state, &title, &endpoint] {
+            field.setAutoresizingMask(top | width);
             field.setMaximumNumberOfLines(1);
             field.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
         }
@@ -527,10 +550,16 @@ impl Chrome {
         let primary = action(&root, d, "", sel!(primary:), rect(601., 439., 109., 32.));
         let edit = action(&root, d, "", sel!(editProfile:), rect(713., 439., 68., 32.));
         let more = action(&root, d, "…", sel!(showMore:), rect(786., 439., 38., 32.));
+        for button in [&primary, &edit, &more] {
+            button.setAutoresizingMask(top | right);
+        }
         let metrics = overview::Metrics::new(&root);
+        metrics.panel.setAutoresizingMask(top | width);
         let rules_title = label(&root, "", rect(280., 181., 544., 24.), 15., true);
+        rules_title.setAutoresizingMask(top | width);
         let rules_scroll =
             NSScrollView::initWithFrame(NSScrollView::alloc(mtm), rect(280., 53., 544., 119.));
+        rules_scroll.setAutoresizingMask(width | height);
         rules_scroll.setDrawsBackground(false);
         rules_scroll.setHasVerticalScroller(true);
         rules_scroll.setHasHorizontalScroller(true);
@@ -541,7 +570,7 @@ impl Chrome {
         rules.setFont(Some(&NSFont::monospacedSystemFontOfSize_weight(12., 0.)));
         rules.setTextColor(Some(&NSColor::labelColor()));
         let max_size = NSSize::new(1_000_000., 1_000_000.);
-        rules.setMinSize(rules_scroll.contentSize());
+        rules.setMinSize(NSSize::ZERO);
         rules.setMaxSize(max_size);
         rules.setHorizontallyResizable(true);
         rules.setVerticallyResizable(true);
@@ -552,6 +581,7 @@ impl Chrome {
         rules_scroll.setDocumentView(Some(&rules));
         add(&root, &rules_scroll);
         let notice = label(&root, "", rect(280., 8., 544., 36.), 12., false);
+        notice.setAutoresizingMask(width);
         muted(&notice);
         let status_item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.);
         if let Some(button) = status_item.button(mtm) {
@@ -608,8 +638,8 @@ impl Chrome {
         self.all_label.setStringValue(&all);
         self.all_switch.setAccessibilityLabel(Some(&all));
         self.all_switch.setToolTip(Some(&string(tr(
-            "连接或断开所有已保存的隧道，含搜索隐藏项。",
-            "Connect or disconnect every saved tunnel, including hidden search results.",
+            "有隧道正在连接、已连接或等待重连时开关保持开启。关闭会断开所有隧道，包括搜索隐藏的隧道。",
+            "Stays on while any tunnel is connecting, connected, or retrying. Turn off to stop all tunnels, including hidden ones.",
         ))));
         self.more
             .setAccessibilityLabel(Some(&string(tr("更多操作", "More actions"))));
@@ -655,9 +685,9 @@ impl Chrome {
             Lang::En if total == 1 => format!("1 tunnel · {active} connected"),
             Lang::En => format!("{total} tunnels · {active} connected"),
         };
+        let enabled = any_running(statuses);
         self.all_switch.setEnabled(total != 0);
-        self.all_switch
-            .setState(all_enabled(statuses, state.bulk_requested) as isize);
+        self.all_switch.setState(enabled as isize);
         self.update_switch_tint(self.window.isKeyWindow());
         self.count.setStringValue(&string(&count));
         for old in self.rows.subviews().iter() {
@@ -674,6 +704,15 @@ impl Chrome {
             "",
         );
         menu.addItem(&NSMenuItem::separatorItem(d.mtm()));
+        if enabled && statuses.iter().any(|s| !running(s)) {
+            menu_item(
+                &menu,
+                tr("连接其余隧道", "Connect Remaining Tunnels"),
+                Some(d),
+                sel!(connectRemaining:),
+                "",
+            );
+        }
         for (index, (profile, status)) in state.profiles.iter().zip(statuses).enumerate() {
             if profile_matches(profile, filter.trim()) {
                 profile_row(
@@ -701,10 +740,10 @@ impl Chrome {
             item.setTag(index as isize);
         }
         if let Some(scroll) = self.rows.enclosingScrollView() {
-            let view = scroll.contentSize();
+            // Size the flipped document to its rows so a shorter window never scrolls into blank space.
             self.rows.setFrameSize(NSSize::new(
-                view.width,
-                (visible as f64 * PROFILE_ROW_HEIGHT).max(view.height),
+                scroll.contentSize().width,
+                visible.max(1) as f64 * PROFILE_ROW_HEIGHT,
             ));
         }
         if visible == 0 && !filter.trim().is_empty() {
@@ -919,11 +958,8 @@ fn show_forward_rows(view: &NSTextView, lines: &[String]) {
     view.sizeToFit();
 }
 
-fn all_enabled(statuses: &[String], requested: bool) -> bool {
+fn any_running(statuses: &[String]) -> bool {
     statuses.iter().any(|s| running(s))
-        && statuses
-            .iter()
-            .all(|s| running(s) || requested && s.starts_with("Failed:"))
 }
 
 fn running(status: &str) -> bool {
@@ -956,7 +992,6 @@ struct Workspace {
     manager: Manager,
     selected: Option<usize>,
     statuses: Vec<String>,
-    bulk_requested: bool,
     sampler: Sampler,
     notice: Notice,
 }
@@ -1141,19 +1176,11 @@ define_class!(
 
         #[unsafe(method(toggleAll:))]
         fn toggle_all(&self, switch: &NSSwitch) {
-            let mut state = self.ivars().workspace.borrow_mut();
-            state.bulk_requested = switch.state() != 0;
-            state.notice = Notice::None;
-            if state.bulk_requested {
-                let Workspace { manager, profiles, notice, .. } = &mut *state;
-                for profile in profiles {
-                    if let Err(error) = manager.start(profile) { *notice = Notice::Error(error); }
-                }
-            } else {
-                state.manager.stop_all();
-            }
-            drop(state);
-            self.refresh(true);
+            self.set_all_running(switch.state() == NSControlStateValueOn);
+        }
+        #[unsafe(method(connectRemaining:))]
+        fn connect_remaining(&self, _: &NSMenuItem) {
+            self.set_all_running(true);
         }
         #[unsafe(method(toggleFromMenu:))]
         fn toggle_from_menu(&self, item: &NSMenuItem) {
@@ -1350,12 +1377,33 @@ impl Delegate {
         }
     }
 
+    fn set_all_running(&self, enabled: bool) {
+        let mut state = self.ivars().workspace.borrow_mut();
+        state.notice = Notice::None;
+        if enabled {
+            let Workspace {
+                manager,
+                profiles,
+                notice,
+                ..
+            } = &mut *state;
+            for profile in profiles {
+                if let Err(error) = manager.start(profile) {
+                    *notice = Notice::Error(error);
+                }
+            }
+        } else {
+            state.manager.stop_all();
+        }
+        drop(state);
+        self.refresh(true);
+    }
+
     fn toggle(&self, idx: usize) {
         let mut state = self.ivars().workspace.borrow_mut();
         let Some(profile) = state.profiles.get(idx).cloned() else {
             return;
         };
-        state.bulk_requested = false;
         if running(&state.manager.status(&profile.id)) {
             state.manager.stop(&profile.id);
             state.notice = Notice::None;
@@ -1503,7 +1551,6 @@ pub fn run() -> Result<(), String> {
             selected,
             manager: Manager::new(),
             statuses: vec![],
-            bulk_requested: false,
             sampler: Sampler::default(),
             notice: Notice::None,
         }),
@@ -1540,20 +1587,23 @@ mod profile_display_tests {
     }
 
     #[test]
-    fn all_switch_tracks_mixed_connections_and_batch_failures() {
-        let partial = ["Connected".into(), "Idle".into()];
-        assert!(!all_enabled(&[], true));
-        assert!(!all_enabled(&partial, false));
-        assert!(!all_enabled(&partial, true));
-        assert!(all_enabled(
-            &["Connecting".into(), "Reconnecting".into()],
-            false
-        ));
-        assert!(all_enabled(
-            &["Connected".into(), "Failed: refused".into()],
-            true
-        ));
-        assert!(!all_enabled(&["Failed: refused".into()], true));
+    fn disconnecting_one_tunnel_keeps_the_switch_on_until_the_last_stops() {
+        let mut statuses = ["Connected".into(), "Connected".into()];
+        assert!(any_running(&statuses));
+        statuses[0] = "Idle".into();
+        assert!(any_running(&statuses));
+        statuses[1] = "Idle".into();
+        assert!(!any_running(&statuses));
+    }
+
+    #[test]
+    fn pending_connections_count_for_the_switch_but_failures_alone_do_not() {
+        for active in ["Connecting", "Connected", "Reconnecting"] {
+            assert!(any_running(&[active.into(), "Failed: refused".into()]));
+        }
+        assert!(!any_running(&[]));
+        assert!(!any_running(&["Idle".into(), "Failed: refused".into()]));
+        assert!(!any_running(&["Failed: refused".into()]));
     }
 
     #[test]
