@@ -8,9 +8,9 @@ Upgrades from the Rust version of MyTunnel reuse saved tunnels, language and not
 
 Run `make test`, `make lint`, and `python3 scripts/test-rust-ssh.py` for local Rust verification.
 
-## Open work
+## Distribution
 
-Developer ID signing and Apple notarization are planned for a later release.
+Use [Developer ID signing and notarization](README.md#sign-and-notarize-a-disk-image) for new direct downloads. Local builds still use ad-hoc signing by default. Earlier downloads keep their original signatures.
 
 ## Known limitations
 

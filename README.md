@@ -16,7 +16,7 @@ Building from source requires macOS 14 or later, the Xcode Command Line Tools, a
 make app-open
 ```
 
-If you downloaded the DMG, open it and drag `TunnelWing.app` to Applications. To create a disk image for drag-and-drop installation in Applications, run `make dmg`. The output is in `dist/rust/`. Local builds use an ad-hoc signature by default and have not been notarized by Apple.
+If you downloaded the DMG, open it and drag `TunnelWing.app` to Applications. To create a local disk image, run `make dmg`. Local builds in `dist/rust/` use an ad-hoc signature by default and have not been notarized by Apple. For direct distribution, [sign and notarize a disk image](#sign-and-notarize-a-disk-image).
 
 Choose **TunnelWing → Language → English** or **Simplified Chinese** to switch languages at any time. On first launch, TunnelWing uses your macOS language preferences. It remembers subsequent selections.
 
@@ -51,6 +51,34 @@ If you are moving from Core Tunnel, reuse your OpenSSH configuration or create l
 | `cargo run --locked` | Run the development build. |
 | `make test` | Run the Rust unit tests. |
 | `make lint` | Check formatting with rustfmt and lint with Clippy. |
+| `scripts/test-signing.sh <image.dmg>` | Verify the ticket and check the signed image and its app with Gatekeeper. |
 | `python3 scripts/test-rust-ssh.py` | Start isolated local services and test SSH data transfer and authentication. Requires `asyncssh` and `bcrypt` in the test Python environment. |
+
+## Sign and notarize a disk image
+
+For distribution outside the Mac App Store, install Xcode and a [Developer ID Application](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) certificate with its private key. Run `security find-identity -v -p codesigning`. If you have several Developer ID Application identities, set `CODESIGN_ID` to the full certificate name or its SHA-1 fingerprint.
+
+| Command | Output |
+| --- | --- |
+| `make app-signed` | A signed app with Hardened Runtime and a secure timestamp in `dist/signed/`. |
+| `make dmg-signed` | A fresh signed app and a signed disk image in `dist/signed/`. |
+| `make notarize` | A fresh signed disk image submitted to Apple, with the verified result in `dist/notarized/`. |
+
+Signing contacts Apple's timestamp service. Only `make notarize` sends the disk image to Apple. These commands leave the installed app and GitHub releases unchanged.
+
+Before the first submission, save a [notarytool profile](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) in your login keychain. Replace the account and team placeholders below. Enter an [app-specific password](https://support.apple.com/en-us/102654) at the secure prompt.
+
+```sh
+xcrun notarytool store-credentials TunnelWing --apple-id "<apple-account>" --team-id "<team-id>"
+make notarize
+```
+
+Set `NOTARY_PROFILE` to use another saved profile. After Apple returns `Accepted`, the script attaches the notarization ticket to the DMG so Gatekeeper can check it offline. It verifies the ticket and checks both the disk image and the app mounted from it before writing the final DMG to `dist/notarized/`.
+
+To resume an interrupted wait without another upload, use the original signed DMG and the submission ID printed after upload.
+
+```sh
+scripts/notarize.sh dist/signed/TunnelWing-0.2.1.dmg "<submission-id>"
+```
 
 [Project status and verification](ROADMAP.md) · [Development guidelines](AGENTS.md)

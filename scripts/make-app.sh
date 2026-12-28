@@ -8,6 +8,7 @@
 #
 # Usage:
 #   scripts/make-app.sh             # Build, bundle, and sign
+#   scripts/make-app.sh --signed    # Require Developer ID and write to dist/signed
 #   scripts/make-app.sh --no-build  # Reuse an existing release build
 #   scripts/make-app.sh --open      # Open the app after packaging
 #   scripts/make-app.sh --clean     # Clear the Rust packaging output first
@@ -16,7 +17,7 @@
 #   BUNDLE_ID     CFBundleIdentifier (default: com.mytunnel.app)
 #   APP_VERSION   CFBundleShortVersionString (default: Cargo package version)
 #   BUILD_NUMBER  CFBundleVersion (default: Git commit count)
-#   CODESIGN_ID   Signing identity (default: "-" for ad-hoc signing)
+#   CODESIGN_ID   Local identity or "-" for ad hoc. With --signed, use a Developer ID name or fingerprint.
 
 set -euo pipefail
 
@@ -29,27 +30,30 @@ EXECUTABLE_NAME="$APP_NAME"
 # Retain the application identity used by MyTunnel.
 DEFAULT_BUNDLE_ID="com.mytunnel.app"
 DIST_DIR="dist/rust"
-APP_DIR="${DIST_DIR}/${APP_NAME}.app"
-CONTENTS_DIR="${APP_DIR}/Contents"
-MACOS_DIR="${CONTENTS_DIR}/MacOS"
-RES_DIR="${CONTENTS_DIR}/Resources"
 
 # --- Arguments ---
 DO_BUILD=1
 DO_OPEN=0
 DO_CLEAN=0
+SIGNED=0
 for arg in "$@"; do
   case "$arg" in
+    --signed)   SIGNED=1 ;;
     --no-build) DO_BUILD=0 ;;
     --open)     DO_OPEN=1 ;;
     --clean)    DO_CLEAN=1 ;;
     -h|--help)
-      sed -n '2,20p' "$0"
+      sed -n '2,21p' "$0"
       exit 0
       ;;
     *) echo "❌ Unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
+
+if [[ "$SIGNED" == 1 ]]; then
+  source scripts/developer-id.sh
+  DIST_DIR="dist/signed"
+fi
 
 # --- Version information ---
 BUNDLE_ID="${BUNDLE_ID:-$DEFAULT_BUNDLE_ID}"
@@ -64,6 +68,10 @@ if [[ -z "${BUILD_NUMBER:-}" ]]; then
   fi
 fi
 CODESIGN_ID="${CODESIGN_ID:--}"  # A dash selects ad-hoc signing.
+TIMESTAMP=--timestamp=none
+if [[ "$CODESIGN_ID" != "-" ]]; then
+  TIMESTAMP=--timestamp
+fi
 
 echo "▶ TunnelWing packager"
 echo "   bundle id     : $BUNDLE_ID"
@@ -91,24 +99,27 @@ if [[ ! -f "$ICON_SOURCE" ]]; then
   echo "Application icon not found: $ICON_SOURCE" >&2
   exit 1
 fi
-ICON_STAGE="$(mktemp -d -t tunnelwing-icon)"
-trap 'rm -rf "$ICON_STAGE"' EXIT
-ICONSET="$ICON_STAGE/AppIcon.iconset"
+STAGE_DIR="$(mktemp -d -t tunnelwing-app)"
+trap 'rm -rf "$STAGE_DIR"' EXIT
+ICONSET="$STAGE_DIR/AppIcon.iconset"
 mkdir "$ICONSET"
 for size in 16 32 128 256 512; do
   sips -Z "$size" "$ICON_SOURCE" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
   sips -Z "$((size * 2))" "$ICON_SOURCE" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
 done
-iconutil -c icns "$ICONSET" -o "$ICON_STAGE/AppIcon.icns"
+iconutil -c icns "$ICONSET" -o "$STAGE_DIR/AppIcon.icns"
 
 # --- 2. clean ---
-if [[ "$DO_CLEAN" == "1" ]]; then
+if [[ "$DO_CLEAN" == 1 && "$SIGNED" == 0 ]]; then
   echo "▶ rm -rf $DIST_DIR"
   rm -rf "$DIST_DIR"
 fi
 
 echo "▶ Assembling the .app bundle"
-rm -rf "$APP_DIR"
+APP_DIR="$STAGE_DIR/$APP_NAME.app"
+CONTENTS_DIR="$APP_DIR/Contents"
+MACOS_DIR="$CONTENTS_DIR/MacOS"
+RES_DIR="$CONTENTS_DIR/Resources"
 mkdir -p "$MACOS_DIR" "$RES_DIR"
 
 # --- 3. Copy the executable ---
@@ -177,7 +188,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<PLIST
 PLIST
 
 # --- 5. Install the app icon ---
-cp "$ICON_STAGE/AppIcon.icns" "${RES_DIR}/AppIcon.icns"
+cp "$STAGE_DIR/AppIcon.icns" "${RES_DIR}/AppIcon.icns"
 for locale in en zh-Hans; do
   mkdir -p "$RES_DIR/$locale.lproj"
   cp "assets/$locale.lproj/InfoPlist.strings" "$RES_DIR/$locale.lproj/"
@@ -187,15 +198,23 @@ done
 echo "▶ codesign"
 codesign --force --sign "$CODESIGN_ID" \
   --options runtime \
-  --timestamp=none \
+  "$TIMESTAMP" \
   "$APP_DIR"
 
 # --- 7. Verify the bundle ---
 echo "▶ Verifying the bundle"
-codesign --verify --deep --strict --verbose=1 "$APP_DIR" 2>&1 | sed 's/^/   /'
+if [[ "$SIGNED" == 1 ]]; then
+  verify_developer_id "$APP_DIR"
+else
+  codesign --verify --deep --strict --verbose=1 "$APP_DIR" 2>&1 | sed 's/^/   /'
+fi
 plutil -lint "${CONTENTS_DIR}/Info.plist" > /dev/null
 echo "   Info.plist OK"
 
+mkdir -p "$DIST_DIR"
+rm -rf "$DIST_DIR/$APP_NAME.app"
+mv "$APP_DIR" "$DIST_DIR/"
+APP_DIR="$DIST_DIR/$APP_NAME.app"
 APP_SIZE="$(du -sh "$APP_DIR" | awk '{print $1}')"
 echo
 echo "✅ Packaged $APP_DIR ($APP_SIZE)"
