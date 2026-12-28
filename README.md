@@ -10,13 +10,17 @@ Manage SSH tunnels from the macOS menu bar. TunnelWing uses the same OpenSSH cli
 
 ## Quick start
 
+On an Apple Silicon Mac running macOS 14 or later, download the DMG from [GitHub Releases](https://github.com/puqingruiClaw/TunnelWing/releases/latest). Starting with 0.2.2, the release app and disk image are signed with Developer ID. The DMG carries an Apple notarization ticket.
+
+Quit any running copy of TunnelWing before upgrading. Open the DMG, drag `TunnelWing.app` to Applications, and launch it from there. Reconnect any tunnels that do not start automatically.
+
 Building from source requires macOS 14 or later, the Xcode Command Line Tools, and Rust 1.89 or later. From the repository root, build and open the release app:
 
 ```sh
 make app-open
 ```
 
-If you downloaded the DMG, open it and drag `TunnelWing.app` to Applications. To create a local disk image, run `make dmg`. Local builds in `dist/rust/` use an ad-hoc signature by default and have not been notarized by Apple. For direct distribution, [sign and notarize a disk image](#sign-and-notarize-a-disk-image).
+To create a local disk image, run `make dmg`. Local builds in `dist/rust/` use an ad-hoc signature by default and have not been notarized by Apple. For direct distribution, [sign and notarize a disk image](#sign-and-notarize-a-disk-image).
 
 Choose **TunnelWing → Language → English** or **Simplified Chinese** to switch languages at any time. On first launch, TunnelWing uses your macOS language preferences. It remembers subsequent selections.
 
@@ -78,7 +82,7 @@ Set `NOTARY_PROFILE` to use another saved profile. After Apple returns `Accepted
 To resume an interrupted wait without another upload, use the original signed DMG and the submission ID printed after upload.
 
 ```sh
-scripts/notarize.sh dist/signed/TunnelWing-0.2.1.dmg "<submission-id>"
+scripts/notarize.sh dist/signed/TunnelWing-0.2.2.dmg "<submission-id>"
 ```
 
 [Project status and verification](ROADMAP.md) · [Development guidelines](AGENTS.md)
