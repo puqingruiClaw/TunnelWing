@@ -34,7 +34,9 @@ To create a tunnel manually, enter `user@host` or an SSH alias in **SSH address*
 
 Use **Enable all tunnels** above the search field to start or stop the full list. The switch stays on while any tunnel is connecting, connected, or waiting to retry. To start the remaining tunnels without interrupting active connections, choose **Connect Remaining Tunnels** from the menu bar icon.
 
-Resize the main window to see more tunnels and forwarding rules. Select a tunnel to see its first-hop latency, live transfer rates, and session totals.
+Press **Command-F** to find a tunnel by name, host, or tag. A single match opens automatically. Click the star next to the tunnel name to pin it to **Favorites**. To connect or disconnect another tunnel without changing the selection, hover over its sidebar row and click the control that replaces the status dot.
+
+Select a connected tunnel to see the session timer, first-hop latency, transfer rates, and totals. Click the connection status to open the session log or the copy icon beside a listening address to copy it. The animated background follows the system appearance and respects **Reduce motion**.
 
 Open **…** in the tunnel details and choose **Duplicate…** to edit a copy or **Export…** to save that tunnel as JSON. Use the **File** menu to export all tunnels or import a saved file. [Copy and transfer saved tunnels](docs/guides/rust-app.md#copy-and-transfer-saved-tunnels)
 
@@ -82,7 +84,7 @@ Set `NOTARY_PROFILE` to use another saved profile. After Apple returns `Accepted
 To resume an interrupted wait without another upload, use the original signed DMG and the submission ID printed after upload.
 
 ```sh
-scripts/notarize.sh dist/signed/TunnelWing-0.2.2.dmg "<submission-id>"
+scripts/notarize.sh dist/signed/TunnelWing-0.3.0.dmg "<submission-id>"
 ```
 
 [Project status and verification](ROADMAP.md) · [Development guidelines](AGENTS.md)

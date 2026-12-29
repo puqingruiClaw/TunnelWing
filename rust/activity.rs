@@ -12,6 +12,7 @@ use std::sync::{
     Arc,
     atomic::{AtomicU8, Ordering},
 };
+use std::time::{Duration, Instant};
 
 const CAPACITY: usize = 2000;
 const PREFERENCE: &str = "MyTunnelRustConnectionNotifications";
@@ -62,7 +63,7 @@ struct LogEntry {
 }
 
 pub struct Activity {
-    last: HashMap<String, Phase>,
+    last: HashMap<String, (Phase, Instant)>,
     lines: VecDeque<LogEntry>,
     permission: Arc<AtomicU8>,
 }
@@ -80,13 +81,13 @@ impl Activity {
         let Some(phase) = Phase::parse(status) else {
             return;
         };
-        if self.last.get(id).copied().unwrap_or(Phase::Idle) == phase {
+        if self.last.get(id).map_or(Phase::Idle, |entry| entry.0) == phase {
             return;
         }
         if phase == Phase::Idle {
             self.last.remove(id);
         } else {
-            self.last.insert(id.to_string(), phase);
+            self.last.insert(id.to_string(), (phase, Instant::now()));
         }
         let clean_name: String = name.chars().filter(|c| !c.is_control()).take(160).collect();
         if self.permission.load(Ordering::Acquire) == GRANTED
@@ -107,6 +108,13 @@ impl Activity {
                 .addNotificationRequest_withCompletionHandler(&request, None);
         }
         self.append(clean_name, Message::Label(phase.label()));
+    }
+
+    pub fn connected_for(&self, id: &str) -> Option<Duration> {
+        match self.last.get(id)? {
+            (Phase::Connected, start) => Some(start.elapsed()),
+            _ => None,
+        }
     }
 
     pub fn record_diagnostic(&mut self, event: &Diagnostic) {
@@ -301,6 +309,22 @@ mod tests {
         );
         assert!(!english.contains("private-marker"));
         assert!(!activity.notifications_enabled());
+    }
+
+    #[test]
+    fn duration_tracks_only_the_current_confirmed_session() {
+        let mut activity = Activity::empty();
+        activity.observe("id", "Tunnel", "Connecting");
+        assert!(activity.connected_for("id").is_none());
+        activity.observe("id", "Tunnel", "Connected");
+        let start = activity.last["id"].1;
+        activity.observe("id", "Tunnel", "Connected");
+        assert_eq!(activity.last["id"].1, start);
+        assert!(activity.connected_for("id").is_some());
+        for status in ["Reconnecting", "Failed: refused", "Idle"] {
+            activity.observe("id", "Tunnel", status);
+            assert!(activity.connected_for("id").is_none());
+        }
     }
 
     #[test]

@@ -10,7 +10,6 @@ pub(super) struct CommandWindow {
     hint: Object<NSTextField>,
     copy: Object<NSButton>,
     copied: Cell<Option<bool>>,
-    log: Object<NSButton>,
 }
 
 impl CommandWindow {
@@ -39,13 +38,6 @@ impl CommandWindow {
 
         let hint = label(&content, "", rect(21., 57., 617., 43.), 12., false);
         muted(&hint);
-        let log = action(
-            &content,
-            delegate,
-            "",
-            sel!(showProfileLog:),
-            rect(14., 16., 111., 33.),
-        );
         let copy = action(
             &content,
             delegate,
@@ -62,7 +54,6 @@ impl CommandWindow {
             hint,
             copy,
             copied: Cell::new(None),
-            log,
         };
         panel.relocalize();
         panel
@@ -72,7 +63,6 @@ impl CommandWindow {
         self.window.setTitle(&string(tr("SSH 命令", "SSH Command")));
         self.hint.setStringValue(&string(tr("在终端运行前，请先断开占用相同端口的隧道。如需密码或私钥口令，按终端提示输入。",
             "Disconnect any tunnel using the same ports before running this command. Enter a password or passphrase in Terminal if prompted.")));
-        self.log.setTitle(&string(tr("会话记录…", "Session Log…")));
         self.update_copy_title();
     }
 
@@ -102,7 +92,6 @@ impl CommandWindow {
         };
         self.profile.setStringValue(&string(name));
         self.source.setStringValue(&string(source));
-        self.log.setEnabled(selected.is_some());
         self.copy.setEnabled(result.is_ok());
         let display = result.unwrap_or_else(|reason| error_text(&reason, lang()));
         if self.command.string().to_string() != display {

@@ -189,6 +189,7 @@ PLIST
 
 # --- 5. Install the app icon ---
 cp "$STAGE_DIR/AppIcon.icns" "${RES_DIR}/AppIcon.icns"
+cp assets/horizon-light.mp4 assets/horizon-dark.mp4 "$RES_DIR/"
 for locale in en zh-Hans; do
   mkdir -p "$RES_DIR/$locale.lproj"
   cp "assets/$locale.lproj/InfoPlist.strings" "$RES_DIR/$locale.lproj/"

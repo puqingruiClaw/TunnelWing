@@ -2,7 +2,7 @@ use std::cell::{OnceCell, RefCell};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
-use objc2::{AnyThread, DefinedClass, MainThreadOnly, define_class, msg_send, sel};
+use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::*;
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSDictionary, NSNotification, NSObject, NSObjectProtocol, NSPoint,
@@ -23,6 +23,15 @@ use activity_window::LogWindow;
 #[path = "ui_command.rs"]
 mod command_window;
 use command_window::CommandWindow;
+#[path = "ui_forwards.rs"]
+mod forwards;
+#[path = "ui_horizon.rs"]
+mod horizon;
+#[path = "ui_sidebar.rs"]
+mod sidebar;
+#[path = "ui_style.rs"]
+mod style;
+use style::*;
 #[path = "ui_overview.rs"]
 mod overview;
 #[path = "ui_transfer.rs"]
@@ -152,14 +161,23 @@ fn application_menu(delegate: &Delegate, app: &NSApplication) {
     let mtm = delegate.mtm();
     let bar = NSMenu::new(mtm);
     let app_menu = group_menu(&bar, mtm, "TunnelWing");
-    menu_item(
-        &app_menu,
-        tr("显示主窗口", "Show Main Window"),
-        Some(delegate),
-        sel!(showMain:),
-        "0",
-    );
     language_menu(&app_menu, delegate);
+    let notifications = menu_item(
+        &app_menu,
+        tr("连接状态通知", "Connection Notifications"),
+        Some(delegate),
+        sel!(toggleNotifications:),
+        "",
+    );
+    notifications.setState(
+        delegate
+            .ivars()
+            .workspace
+            .borrow()
+            .activity
+            .notifications_enabled() as isize,
+    );
+    app_menu.addItem(&NSMenuItem::separatorItem(mtm));
     menu_item(
         &app_menu,
         tr("退出 TunnelWing", "Quit TunnelWing"),
@@ -230,13 +248,20 @@ fn application_menu(delegate: &Delegate, app: &NSApplication) {
     ] {
         menu_item(&edit, title, None, selector, key);
     }
+    menu_item(
+        &edit,
+        tr("搜索隧道", "Find Tunnel"),
+        Some(delegate),
+        sel!(findTunnel:),
+        "f",
+    );
     let window = group_menu(&bar, mtm, tr("窗口", "Window"));
     menu_item(
         &window,
         tr("隧道管理", "Tunnels"),
         Some(delegate),
         sel!(showMain:),
-        "",
+        "0",
     );
     menu_item(
         &window,
@@ -244,21 +269,6 @@ fn application_menu(delegate: &Delegate, app: &NSApplication) {
         Some(delegate),
         sel!(showLog:),
         "l",
-    );
-    let notifications = menu_item(
-        &window,
-        tr("连接状态通知", "Connection Notifications"),
-        Some(delegate),
-        sel!(toggleNotifications:),
-        "",
-    );
-    notifications.setState(
-        delegate
-            .ivars()
-            .workspace
-            .borrow()
-            .activity
-            .notifications_enabled() as isize,
     );
     app.setMainMenu(Some(&bar));
 }
@@ -281,8 +291,6 @@ define_class!(
         fn flipped(&self) -> bool { true }
     }
 );
-
-const PROFILE_ROW_HEIGHT: f64 = 34.;
 
 define_class!(
     #[unsafe(super = NSView)]
@@ -344,252 +352,120 @@ fn status_color(status: &str) -> Object<NSColor> {
     }
 }
 
-fn profile_row(
-    list: &ProfileRows,
-    d: &Delegate,
-    name: &str,
-    status: &str,
-    index: usize,
-    visible_index: usize,
-    selected: bool,
-) {
-    let width = list.bounds().size.width - 8.;
-    let row = NSView::initWithFrame(
-        NSView::alloc(d.mtm()),
-        rect(
-            4.,
-            visible_index as f64 * PROFILE_ROW_HEIGHT + 2.,
-            width,
-            PROFILE_ROW_HEIGHT - 4.,
-        ),
-    );
-    let stretch = NSAutoresizingMaskOptions::ViewWidthSizable;
-    row.setAutoresizingMask(stretch);
-    add(list, &row);
-    if selected {
-        rounded_fill(
-            &row,
-            row.bounds(),
-            6.,
-            &NSColor::unemphasizedSelectedContentBackgroundColor(),
-        )
-        .setAutoresizingMask(stretch);
-    }
-    let mid_y = row.bounds().size.height / 2.;
-    rounded_fill(
-        &row,
-        rect(10., mid_y - 4., 8., 8.),
-        4.,
-        &status_color(status),
-    );
-    let title = NSTextField::labelWithString(&string(name), d.mtm());
-    title.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
-    let height = title.intrinsicContentSize().height.ceil();
-    title.setFrame(rect(
-        24.,
-        (mid_y - height / 2.).round(),
-        width - 32.,
-        height,
-    ));
-    title.setAutoresizingMask(stretch);
-    title.setAccessibilityElement(false);
-    add(&row, &title);
-
-    let button = action(&row, d, name, sel!(chooseProfile:), row.bounds());
-    button.setTransparent(true);
-    button.setAutoresizingMask(stretch);
-    button.setTag(index as isize);
-    button.setAccessibilitySelected(selected);
-    let description = string(&format!("{name} · {}", status_text(status)));
-    button.setAccessibilityLabel(Some(&description));
-    button.setToolTip(Some(&description));
-}
-
 struct Chrome {
     window: Object<NSWindow>,
-    sidebar_title: Object<NSTextField>,
-    new_tunnel: Object<NSButton>,
-    import_ssh: Object<NSButton>,
-    import_tunnels: Object<NSButton>,
-    export_tunnels: Object<NSButton>,
-    rows: Object<ProfileRows>,
-    count: Object<NSTextField>,
-    query: Object<NSSearchField>,
-    all_label: Object<NSTextField>,
-    all_switch: Object<NSSwitch>,
-    inactive_switch_tint: Object<InactiveSwitchTint>,
+    sidebar: sidebar::Sidebar,
+    detail: Object<NSView>,
+    horizon: horizon::Horizon,
     metrics: overview::Metrics,
-    more: Object<NSButton>,
     title: Object<NSTextField>,
+    favorite: Object<NSButton>,
     endpoint: Object<NSTextField>,
-    state_dot: Object<NSBox>,
-    state: Object<NSTextField>,
+    state_fill: Object<NSBox>,
+    state: Object<NSButton>,
+    elapsed: Object<NSTextField>,
     rules_title: Object<NSTextField>,
-    rules: Object<NSTextView>,
-    rules_scroll: Object<NSScrollView>,
+    rules_count: Object<NSTextField>,
+    rules: forwards::Forwards,
+    notice: Object<NSTextField>,
+    footer: Object<NSView>,
+    edit_back: Object<NSBox>,
+    more_back: Object<NSBox>,
+    more: Object<NSButton>,
     primary: Object<NSButton>,
     edit: Object<NSButton>,
-    notice: Object<NSTextField>,
     status_item: Object<NSStatusItem>,
 }
 
 impl Chrome {
     fn new(d: &Delegate) -> Self {
         let mtm = d.mtm();
-        let window = make_window(mtm, "TunnelWing", 852., 494.);
-        window.setStyleMask(window.styleMask() | NSWindowStyleMask::Resizable);
+        let window = make_window(mtm, "TunnelWing", 1100., 706.);
+        window.setStyleMask(
+            window.styleMask()
+                | NSWindowStyleMask::Resizable
+                | NSWindowStyleMask::FullSizeContentView,
+        );
+        window.setTitlebarAppearsTransparent(true);
+        window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
         window.setContentMinSize(NSSize::new(760., 440.));
+        window.setContentSize(NSSize::new(1100., 706.));
+        window.setBackgroundColor(Some(&tint(0xffffff, 0x131824)));
+        window.setMovableByWindowBackground(true);
         window.setDelegate(Some(ProtocolObject::from_ref(d)));
-        let top = NSAutoresizingMaskOptions::ViewMinYMargin;
-        let right = NSAutoresizingMaskOptions::ViewMinXMargin;
+        window.center();
         let width = NSAutoresizingMaskOptions::ViewWidthSizable;
-        let height = NSAutoresizingMaskOptions::ViewHeightSizable;
+        let right = NSAutoresizingMaskOptions::ViewMinXMargin;
         let root = window.contentView().expect("window content view");
-        let sidebar = NSVisualEffectView::initWithFrame(
-            NSVisualEffectView::alloc(mtm),
-            rect(0., 0., 252., 494.),
+        let sidebar = sidebar::Sidebar::new(&root, d);
+        let detail = NSView::initWithFrame(
+            NSView::alloc(mtm),
+            rect(
+                256.,
+                0.,
+                root.bounds().size.width - 256.,
+                root.bounds().size.height,
+            ),
         );
-        sidebar.setMaterial(NSVisualEffectMaterial::Sidebar);
-        sidebar.setAutoresizingMask(height);
-        add(&root, &sidebar);
-        let sidebar_title = label(&sidebar, "", rect(20., 445., 143., 31.), 24., true);
-        let import_tunnels = transfer::sidebar_button(
-            &sidebar,
-            d,
-            sel!(importTunnels:),
-            "square.and.arrow.down",
-            164.,
-        );
-        let export_tunnels = transfer::sidebar_button(
-            &sidebar,
-            d,
-            sel!(exportTunnels:),
-            "square.and.arrow.up",
-            202.,
-        );
-        let count = label(&sidebar, "", rect(21., 418., 207., 21.), 12., false);
-        muted(&count);
-        let all_label = label(&sidebar, "", rect(21., 389., 170., 20.), 13., true);
-        let all_switch = NSSwitch::initWithFrame(NSSwitch::alloc(mtm), rect(193., 386., 42., 25.));
-        unsafe {
-            all_switch.setTarget(Some(d));
-            all_switch.setAction(Some(sel!(toggleAll:)));
-        }
-        add(&sidebar, &all_switch);
-        let size = all_switch.intrinsicContentSize();
-        let center = all_switch.frame().mid();
-        let track = rect(
-            center.x - size.width / 2.,
-            center.y - size.height / 2.,
-            size.width,
-            size.height,
-        );
-        let inactive_switch_tint: Object<InactiveSwitchTint> =
-            unsafe { msg_send![InactiveSwitchTint::alloc(mtm), initWithFrame: track] };
-        inactive_switch_tint.setAccessibilityElement(false);
-        inactive_switch_tint.setHidden(true);
-        add(&sidebar, &inactive_switch_tint);
-        let query = search(
-            &sidebar,
-            d,
-            "",
-            sel!(filterProfiles:),
-            rect(15., 350., 221., 25.),
-        );
-        let header: [&NSView; 8] = [
-            &sidebar_title,
-            &import_tunnels,
-            &export_tunnels,
-            &count,
-            &all_label,
-            &all_switch,
-            &inactive_switch_tint,
-            &query,
-        ];
-        for view in header {
-            view.setAutoresizingMask(top);
-        }
-        let scroll =
-            NSScrollView::initWithFrame(NSScrollView::alloc(mtm), rect(9., 61., 235., 282.));
-        scroll.setAutoresizingMask(height);
-        scroll.setDrawsBackground(false);
-        scroll.setHasVerticalScroller(true);
-        scroll.setAutohidesScrollers(true);
-        let list_frame = NSRect::new(NSPoint::ZERO, scroll.contentSize());
-        let rows: Object<ProfileRows> =
-            unsafe { msg_send![ProfileRows::alloc(mtm), initWithFrame: list_frame] };
-        rows.setAutoresizingMask(width);
-        scroll.setDocumentView(Some(&rows));
-        add(&sidebar, &scroll);
-        let new_tunnel = action(
-            &sidebar,
-            d,
-            "",
-            sel!(newProfile:),
-            rect(12., 17., 112., 31.),
-        );
-        let import_ssh = action(
-            &sidebar,
-            d,
-            "",
-            sel!(importSsh:),
-            rect(128., 17., 110., 31.),
-        );
-
-        let state_dot = rounded_fill(&root, rect(282., 453., 8., 8.), 4., &status_color("Idle"));
-        state_dot.setAutoresizingMask(top);
-        let state = label(&root, "", rect(296., 446., 294., 21.), 12., true);
-        let title = label(&root, "", rect(279., 391., 545., 43.), 29., true);
-        let endpoint = label(&root, "", rect(280., 364., 544., 25.), 14., false);
-        for field in [&state, &title, &endpoint] {
-            field.setAutoresizingMask(top | width);
-            field.setMaximumNumberOfLines(1);
-            field.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
-        }
-        muted(&endpoint);
-        let primary = action(&root, d, "", sel!(primary:), rect(601., 439., 109., 32.));
-        let edit = action(&root, d, "", sel!(editProfile:), rect(713., 439., 68., 32.));
-        let more = action(&root, d, "…", sel!(showMore:), rect(786., 439., 38., 32.));
+        detail.setAutoresizingMask(width | NSAutoresizingMaskOptions::ViewHeightSizable);
+        add(&root, &detail);
+        let horizon = horizon::Horizon::new(&detail);
+        let state_fill = rounded_fill(&detail, NSRect::ZERO, 12., &tint(0xe7f7f1, 0x183832));
+        let state = action(&detail, d, "", sel!(showProfileLog:), NSRect::ZERO);
+        state.setBordered(false);
+        state.setImage(symbol("clock.arrow.circlepath").as_deref());
+        state.setImagePosition(NSCellImagePosition::ImageLeading);
+        state.setImageHugsTitle(true);
+        state.setFont(Some(&NSFont::systemFontOfSize_weight(12., 0.27)));
+        let elapsed = text(&detail, "", NSRect::ZERO, 12.5, false);
+        elapsed.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
+            12.5, 0.,
+        )));
+        elapsed.setTextColor(Some(&secondary()));
+        let title = text(&detail, "", NSRect::ZERO, 32., true);
+        let favorite = tool(&detail, d, sel!(toggleFavorite:), "star", NSRect::ZERO);
+        favorite.setImagePosition(NSCellImagePosition::ImageOnly);
+        favorite.setContentTintColor(Some(&tint(0x7297d0, 0x96b7ed)));
+        let endpoint = text(&detail, "", NSRect::ZERO, 13.5, false);
+        endpoint.setTextColor(Some(&secondary()));
+        let metrics = overview::Metrics::new(&detail);
+        let rules_title = text(&detail, "", NSRect::ZERO, 17., true);
+        let rules_count = text(&detail, "", NSRect::ZERO, 12., true);
+        rules_count.setTextColor(Some(&secondary()));
+        let rules = forwards::Forwards::new(&detail);
+        let notice = text(&detail, "", NSRect::ZERO, 12., false);
+        notice.setTextColor(Some(&secondary()));
+        let footer = NSView::initWithFrame(NSView::alloc(mtm), rect(39., 0., 766., 72.));
+        add(&detail, &footer);
+        rule(&footer, rect(0., 71., 766., 1.))
+            .setAutoresizingMask(width | NSAutoresizingMaskOptions::ViewMinYMargin);
+        let background = |frame, primary| {
+            let color = if primary {
+                tint(0xe5effe, 0x263b5b)
+            } else {
+                tint(0xffffff, 0x263044)
+            };
+            let shape = rounded_fill(&footer, frame, 11., &color.colorWithAlphaComponent(0.92));
+            shape.setBorderColor(&tint(0x5279b8, 0xadccff).colorWithAlphaComponent(0.2));
+            shape.setBorderWidth(0.8);
+            shape.setAutoresizingMask(right);
+            shape
+        };
+        let edit_back = background(rect(530., 19., 68., 34.), false);
+        let more_back = background(rect(606., 19., 34., 34.), false);
+        let primary_back = background(rect(652., 19., 114., 34.), true);
+        let more = tool(&footer, d, sel!(showMore:), "ellipsis", more_back.frame());
+        more.setImagePosition(NSCellImagePosition::ImageOnly);
+        let edit = tool(&footer, d, sel!(editProfile:), "pencil", edit_back.frame());
+        let primary = tool(&footer, d, sel!(primary:), "power", primary_back.frame());
+        primary.setContentTintColor(Some(&accent()));
         for button in [&primary, &edit, &more] {
-            button.setAutoresizingMask(top | right);
+            button.setAutoresizingMask(right);
         }
-        let metrics = overview::Metrics::new(&root);
-        metrics.panel.setAutoresizingMask(top | width);
-        let rules_title = label(&root, "", rect(280., 181., 544., 24.), 15., true);
-        rules_title.setAutoresizingMask(top | width);
-        let rules_scroll =
-            NSScrollView::initWithFrame(NSScrollView::alloc(mtm), rect(280., 53., 544., 119.));
-        rules_scroll.setAutoresizingMask(width | height);
-        rules_scroll.setDrawsBackground(false);
-        rules_scroll.setHasVerticalScroller(true);
-        rules_scroll.setHasHorizontalScroller(true);
-        rules_scroll.setAutohidesScrollers(true);
-        let rules = NSTextView::initWithFrame(NSTextView::alloc(mtm), rect(0., 0., 540., 116.));
-        rules.setEditable(false);
-        rules.setDrawsBackground(false);
-        rules.setFont(Some(&NSFont::monospacedSystemFontOfSize_weight(12., 0.)));
-        rules.setTextColor(Some(&NSColor::labelColor()));
-        let max_size = NSSize::new(1_000_000., 1_000_000.);
-        rules.setMinSize(NSSize::ZERO);
-        rules.setMaxSize(max_size);
-        rules.setHorizontallyResizable(true);
-        rules.setVerticallyResizable(true);
-        if let Some(container) = unsafe { rules.textContainer() } {
-            container.setWidthTracksTextView(false);
-            container.setSize(max_size);
-        }
-        rules_scroll.setDocumentView(Some(&rules));
-        add(&root, &rules_scroll);
-        let notice = label(&root, "", rect(280., 8., 544., 36.), 12., false);
-        notice.setAutoresizingMask(width);
-        muted(&notice);
+
         let status_item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.);
         if let Some(button) = status_item.button(mtm) {
-            if let Some(image) = NSImage::imageWithSystemSymbolName_accessibilityDescription(
-                &string("arrow.left.arrow.right"),
-                Some(&string("TunnelWing")),
-            ) {
-                image.setTemplate(true);
+            if let Some(image) = passage_mark(19.) {
                 button.setImage(Some(&image));
             } else {
                 button.setTitle(&string("TunnelWing"));
@@ -598,29 +474,26 @@ impl Chrome {
         }
         let chrome = Self {
             window,
-            sidebar_title,
-            new_tunnel,
-            import_ssh,
-            import_tunnels,
-            export_tunnels,
-            rows,
-            count,
-            query,
-            all_label,
-            all_switch,
-            inactive_switch_tint,
+            sidebar,
+            detail,
+            horizon,
             metrics,
-            more,
             title,
+            favorite,
             endpoint,
-            state_dot,
+            state_fill,
             state,
+            elapsed,
             rules_title,
+            rules_count,
             rules,
-            rules_scroll,
+            notice,
+            footer,
+            edit_back,
+            more_back,
+            more,
             primary,
             edit,
-            notice,
             status_item,
         };
         chrome.relocalize();
@@ -628,73 +501,86 @@ impl Chrome {
     }
 
     fn relocalize(&self) {
-        self.sidebar_title
-            .setStringValue(&string(tr("隧道", "Tunnels")));
-        self.query.setPlaceholderString(Some(&string(tr(
-            "搜索名称、主机或标签",
-            "Find by name, host or tag",
-        ))));
-        let all = string(tr("启用全部隧道", "Enable all tunnels"));
-        self.all_label.setStringValue(&all);
-        self.all_switch.setAccessibilityLabel(Some(&all));
-        self.all_switch.setToolTip(Some(&string(tr(
-            "有隧道正在连接、已连接或等待重连时开关保持开启。关闭会断开所有隧道，包括搜索隐藏的隧道。",
-            "Stays on while any tunnel is connecting, connected, or retrying. Turn off to stop all tunnels, including hidden ones.",
-        ))));
-        self.more
-            .setAccessibilityLabel(Some(&string(tr("更多操作", "More actions"))));
-        self.more
-            .setToolTip(Some(&string(tr("更多操作", "More actions"))));
+        self.sidebar.relocalize();
         self.metrics.relocalize();
-        for (button, title) in [
-            (&self.new_tunnel, tr("新建隧道…", "New Tunnel…")),
-            (&self.import_ssh, tr("导入 SSH…", "Import SSH…")),
-            (&self.edit, tr("编辑…", "Edit…")),
-        ] {
-            button.setTitle(&string(title));
-        }
-        for (button, title) in [
-            (&self.import_tunnels, tr("导入隧道…", "Import Tunnels…")),
-            (
-                &self.export_tunnels,
-                tr("导出全部隧道…", "Export All Tunnels…"),
-            ),
-        ] {
-            button.setToolTip(Some(&string(title)));
-            button.setAccessibilityLabel(Some(&string(title)));
-        }
+        hint(&self.more, tr("更多操作", "More actions"));
+        self.edit.setTitle(&string(tr("编辑", "Edit")));
     }
 
-    fn update_switch_tint(&self, key_window: bool) {
-        self.inactive_switch_tint
-            .setHidden(!InactiveSwitchTint::should_show(
-                key_window,
-                self.all_switch.isEnabled(),
-                self.all_switch.state(),
-            ));
+    fn layout(&self) {
+        let NSSize {
+            width: w,
+            height: h,
+        } = self.detail.bounds().size;
+        let pad = ((w - 500.) * 0.055 + 20.).clamp(20., 39.);
+        let width = w - pad * 2.;
+        let header = (h * 0.235).clamp(121., 165.);
+        let chart = if self.metrics.panel.isHidden() {
+            0.
+        } else {
+            (h * 0.25).clamp(114., 174.)
+        };
+        let top = h - header;
+        let sy = h - (header * 0.19).max(26.) - 24.;
+        let pill = self.state.intrinsicContentSize().width.ceil() + 30.;
+        self.state_fill.setFrame(rect(pad, sy, pill, 24.));
+        self.state.setFrame(rect(pad, sy, pill, 24.));
+        self.elapsed
+            .setFrame(rect(pad + pill + 12., sy + 2., 146., 20.));
+        let title_size = (w / 23.).clamp(24., 32.);
+        self.title
+            .setFont(Some(&NSFont::systemFontOfSize_weight(title_size, 0.28)));
+        let available = if self.elapsed.isHidden() {
+            width - 32.
+        } else {
+            width * 0.56
+        };
+        let title_w = (self.title.intrinsicContentSize().width.ceil() + 7.).min(available);
+        let baseline = sy - if h < 550. { 38. } else { 53. };
+        self.title
+            .setFrame(rect(pad - 2., baseline, title_w, title_size + 8.));
+        self.favorite.setFrame(rect(
+            pad + title_w + 4.,
+            baseline + (title_size - 20.) / 2.,
+            28.,
+            28.,
+        ));
+        self.endpoint.setFrame(rect(
+            pad,
+            baseline - if h < 550. { 22. } else { 27. },
+            if self.elapsed.isHidden() {
+                width
+            } else {
+                width * 0.62
+            },
+            22.,
+        ));
+        self.horizon.layout();
+        if chart > 0. {
+            self.metrics.layout(rect(pad, top - chart, width, chart));
+        }
+        let section = top - chart - ((h - 410.) * 0.09).clamp(9., 29.) - 26.;
+        let heading = self.rules_title.intrinsicContentSize().width.ceil() + 5.;
+        self.rules_title.setFrame(rect(pad, section, heading, 25.));
+        self.rules_count
+            .setFrame(rect(pad + heading + 6., section + 2., 85., 19.));
+        let footer = if h < 560. { 55. } else { 72. };
+        self.footer
+            .setFrame(rect(pad, (footer - 72.) / 2., width, 72.));
+        let message = if self.notice.isHidden() { 0. } else { 25. };
+        let floor = footer + message + 6.;
+        self.notice.setFrame(rect(pad, footer + 5., width, 19.));
+        self.rules.scroll.setFrame(rect(
+            pad - 13.,
+            floor,
+            width + 26.,
+            (section - floor - 8.).max(35.),
+        ));
     }
 
     fn draw(&self, d: &Delegate, state: &Workspace, statuses: &[String]) {
-        let active = statuses
-            .iter()
-            .filter(|s| s.starts_with("Connected"))
-            .count();
-        let total = statuses.len();
-        let count = match lang() {
-            Lang::Zh => format!("共 {total} 条 · 已连接 {active} 条"),
-            Lang::En if total == 1 => format!("1 tunnel · {active} connected"),
-            Lang::En => format!("{total} tunnels · {active} connected"),
-        };
         let enabled = any_running(statuses);
-        self.all_switch.setEnabled(total != 0);
-        self.all_switch.setState(enabled as isize);
-        self.update_switch_tint(self.window.isKeyWindow());
-        self.count.setStringValue(&string(&count));
-        for old in self.rows.subviews().iter() {
-            old.removeFromSuperview();
-        }
-        let filter = self.query.stringValue().to_string().to_lowercase();
-        let mut visible = 0;
+        self.sidebar.draw(d, state, statuses);
         let menu = NSMenu::new(d.mtm());
         menu_item(
             &menu,
@@ -714,18 +600,6 @@ impl Chrome {
             );
         }
         for (index, (profile, status)) in state.profiles.iter().zip(statuses).enumerate() {
-            if profile_matches(profile, filter.trim()) {
-                profile_row(
-                    &self.rows,
-                    d,
-                    &profile.name,
-                    status,
-                    index,
-                    visible,
-                    state.selected == Some(index),
-                );
-                visible += 1;
-            }
             let title = format!(
                 "{} {} · {}",
                 if running(status) {
@@ -738,22 +612,6 @@ impl Chrome {
             );
             let item = menu_item(&menu, &title, Some(d), sel!(toggleFromMenu:), "");
             item.setTag(index as isize);
-        }
-        if let Some(scroll) = self.rows.enclosingScrollView() {
-            // Size the flipped document to its rows so a shorter window never scrolls into blank space.
-            self.rows.setFrameSize(NSSize::new(
-                scroll.contentSize().width,
-                visible.max(1) as f64 * PROFILE_ROW_HEIGHT,
-            ));
-        }
-        if visible == 0 && !filter.trim().is_empty() {
-            muted(&label(
-                &self.rows,
-                tr("无匹配的隧道", "No matching tunnels"),
-                rect(12., 8., 190., 25.),
-                13.,
-                false,
-            ));
         }
         if !state.profiles.is_empty() {
             menu.addItem(&NSMenuItem::separatorItem(d.mtm()));
@@ -778,17 +636,54 @@ impl Chrome {
         let selected = state
             .selected
             .and_then(|idx| Some((state.profiles.get(idx)?, statuses.get(idx)?)));
-        self.more.setHidden(selected.is_none());
-        self.metrics.panel.setHidden(selected.is_none());
-        self.edit.setHidden(selected.is_none());
-        self.export_tunnels.setEnabled(total > 0);
-        self.rules_title.setHidden(selected.is_none());
-        self.state_dot.setHidden(selected.is_none());
-        self.rules_scroll.setHidden(selected.is_none());
-        self.notice.setStringValue(&string(&state.notice.text()));
+        let details: [&NSView; 10] = [
+            &self.edit_back,
+            &self.more_back,
+            &self.more,
+            &self.edit,
+            &self.rules_title,
+            &self.rules_count,
+            &self.state_fill,
+            &self.state,
+            &self.favorite,
+            &self.rules.scroll,
+        ];
+        for view in details {
+            view.setHidden(selected.is_none());
+        }
+        let confirmed = selected.is_some_and(|(_, s)| s == "Connected");
+        self.metrics.panel.setHidden(!confirmed);
+        self.elapsed.setHidden(!confirmed);
+        self.state_fill.setFillColor(&*if confirmed {
+            tint(0xe4f6ef, 0x183a32)
+        } else {
+            tint(0xeaf0fa, 0x253047)
+        });
+        let alert = selected.is_some_and(|(_, s)| s.starts_with("Failed:") || s == "Reconnecting");
+        self.state.setContentTintColor(Some(&*if confirmed {
+            tint(0x13785e, 0x75e7c6)
+        } else if alert {
+            tint(0xb63d4e, 0xff9ba0)
+        } else {
+            secondary()
+        }));
+        let mut notice = state.notice.text();
+        let mut rows = vec![];
         match selected {
             Some((p, status)) => {
                 self.title.setStringValue(&string(&p.name));
+                let starred = sidebar::favorite(p);
+                self.favorite
+                    .setImage(symbol(if starred { "star.fill" } else { "star" }).as_deref());
+                hint(
+                    &self.favorite,
+                    if starred {
+                        tr("取消收藏", "Remove from Favorites")
+                    } else {
+                        tr("加入收藏", "Add to Favorites")
+                    },
+                );
+                self.primary.setImage(symbol("power").as_deref());
                 let connection = state.manager.active_profile(&p.id).unwrap_or(p);
                 let mut endpoint = connection.host.clone();
                 if !connection.user.is_empty() {
@@ -801,25 +696,26 @@ impl Chrome {
                     endpoint.push_str(&format!("   ·   {}", p.tags.join(" / ")));
                 }
                 self.endpoint.setStringValue(&string(&endpoint));
-                let description = string(&status_text(status));
-                if status.starts_with("Failed: ") {
-                    self.notice.setStringValue(&description);
-                    self.state
-                        .setStringValue(&string(tr("连接失败", "Connection failed")));
+                let description = status_text(status);
+                let caption = if status.starts_with("Failed: ") {
+                    notice = description.clone();
+                    tr("连接失败", "Connection failed")
                 } else {
-                    self.state.setStringValue(&description);
-                }
-                self.state.setToolTip(Some(&description));
-                self.state.setAccessibilityLabel(Some(&description));
+                    &description
+                };
+                self.state.setTitle(&string(caption));
+                hint(
+                    &self.state,
+                    &format!("{description} · {}", tr("查看会话记录", "Show Session Log")),
+                );
                 self.title.setToolTip(Some(&string(&p.name)));
                 self.endpoint.setToolTip(Some(&string(&endpoint)));
-                self.state_dot.setFillColor(&status_color(status));
                 self.primary.setTitle(&string(if running(status) {
                     tr("断开连接", "Disconnect")
                 } else {
                     tr("连接", "Connect")
                 }));
-                let confirmed = status == "Connected";
+
                 self.rules_title.setStringValue(&string(if confirmed {
                     tr("已确认的转发", "Confirmed Forwards")
                 } else if running(status) {
@@ -827,7 +723,7 @@ impl Chrome {
                 } else {
                     tr("已配置的转发", "Configured Forwards")
                 }));
-                let lines = if confirmed {
+                rows = if confirmed {
                     state
                         .manager
                         .confirmed_forwards(&p.id)
@@ -850,9 +746,15 @@ impl Chrome {
                     }
                     lines
                 };
-                show_forward_rows(&self.rules, &lines);
+                let count = rows.iter().filter(|s| s.contains('\t')).count();
+                self.rules_count.setStringValue(&string(&if count <= 1 {
+                    String::new()
+                } else {
+                    count.to_string()
+                }));
             }
             None => {
+                self.primary.setImage(symbol("plus").as_deref());
                 self.title.setToolTip(None);
                 self.endpoint.setToolTip(None);
                 self.title
@@ -861,11 +763,16 @@ impl Chrome {
                     "新建端口转发，或从已有 SSH 配置导入主机。",
                     "Create a port forward or import hosts from your SSH configuration.",
                 )));
-                self.state.setStringValue(&string(""));
+                self.state.setTitle(&string(""));
                 self.primary
                     .setTitle(&string(tr("新建隧道…", "New Tunnel…")));
             }
         }
+        self.notice.setHidden(notice.is_empty());
+        self.notice.setStringValue(&string(&notice));
+        self.notice.setToolTip(Some(&string(&notice)));
+        self.layout();
+        self.rules.show(d, rows);
     }
 }
 
@@ -875,6 +782,19 @@ fn profile_matches(p: &Profile, filter: &str) -> bool {
             .chain(std::iter::once(&p.host))
             .chain(p.tags.iter())
             .any(|value| value.to_lowercase().contains(filter))
+}
+
+fn unique_match(profiles: &[Profile], query: &str) -> Option<usize> {
+    let query = query.trim();
+    if query.is_empty() {
+        return None;
+    }
+    let mut matches = profiles
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| profile_matches(p, query));
+    let (index, _) = matches.next()?;
+    matches.next().is_none().then_some(index)
 }
 
 fn forward_label(f: &Forward) -> String {
@@ -893,69 +813,6 @@ fn forward_label(f: &Forward) -> String {
         line.push_str(&format!("\t→ {}:{}", ssh_address(&f.target), f.target_port));
     }
     line
-}
-
-fn show_forward_rows(view: &NSTextView, lines: &[String]) {
-    let header = lines.iter().any(|line| line.contains('\t')).then(|| {
-        string(tr(
-            "类型\t监听地址\t目标地址",
-            "Type\tListen address\tDestination",
-        ))
-    });
-    let mut text = lines.join("\n");
-    if let Some(header) = &header {
-        text = format!("{header}\n{text}");
-    }
-    let content = string(&text);
-    if view.string().isEqualToString(&content) {
-        return;
-    }
-    let font = NSFont::monospacedSystemFontOfSize_weight(12., 0.);
-    let attributes =
-        NSDictionary::from_slices(&[unsafe { NSFontAttributeName }], &[&*font as &AnyObject]);
-    let listen_width = lines
-        .iter()
-        .filter_map(|line| line.split('\t').nth(1))
-        .map(|listen| unsafe { string(listen).sizeWithAttributes(Some(&attributes)).width })
-        .fold(110., f64::max);
-    let tabs = [68., 68. + listen_width.ceil() + 18.].map(|x| {
-        NSTextTab::initWithType_location(NSTextTab::alloc(), NSTextTabType::LeftTabStopType, x)
-    });
-    let style = NSMutableParagraphStyle::new();
-    style.setTabStops(Some(&NSArray::from_retained_slice(&tabs)));
-    style.setParagraphSpacing(8.);
-    view.setString(&content);
-    // Use the storage's UTF-16 range, including non-ASCII hosts and file paths.
-    unsafe {
-        if let Some(storage) = view.textStorage() {
-            let range = NSRange::new(0, storage.length());
-            storage.addAttribute_value_range(NSFontAttributeName, &font, range);
-            storage.addAttribute_value_range(
-                NSForegroundColorAttributeName,
-                &NSColor::labelColor(),
-                range,
-            );
-            if let Some(header) = header {
-                let range = NSRange::new(0, header.length());
-                storage.addAttribute_value_range(
-                    NSFontAttributeName,
-                    &NSFont::systemFontOfSize_weight(11., 0.2),
-                    range,
-                );
-                storage.addAttribute_value_range(
-                    NSForegroundColorAttributeName,
-                    &NSColor::secondaryLabelColor(),
-                    range,
-                );
-            }
-            storage.addAttribute_value_range(
-                NSParagraphStyleAttributeName,
-                &style,
-                NSRange::new(0, storage.length()),
-            );
-        }
-    }
-    view.sizeToFit();
 }
 
 fn any_running(statuses: &[String]) -> bool {
@@ -1041,13 +898,27 @@ define_class!(
     struct Delegate;
     unsafe impl NSObjectProtocol for Delegate {}
     unsafe impl NSWindowDelegate for Delegate {
+        #[unsafe(method(windowDidResize:))]
+        fn window_did_resize(&self, _: &NSNotification) {
+            if let Some(chrome) = self.ivars().chrome.get() {
+                chrome.layout();
+                chrome.rules.layout(self);
+            }
+        }
+
+        #[unsafe(method(windowDidChangeOcclusionState:))]
+        fn window_visibility_changed(&self, _: &NSNotification) {
+            if let Some(chrome) = self.ivars().chrome.get() {
+                chrome.horizon.visibility_changed(&chrome.window);
+            }
+        }
         #[unsafe(method(windowDidBecomeKey:))]
         fn window_did_become_key(&self, _: &NSNotification) {
-            if let Some(chrome) = self.ivars().chrome.get() { chrome.update_switch_tint(true); }
+            if let Some(chrome) = self.ivars().chrome.get() { chrome.sidebar.update_tint(true); }
         }
         #[unsafe(method(windowDidResignKey:))]
         fn window_did_resign_key(&self, _: &NSNotification) {
-            if let Some(chrome) = self.ivars().chrome.get() { chrome.update_switch_tint(false); }
+            if let Some(chrome) = self.ivars().chrome.get() { chrome.sidebar.update_tint(false); }
         }
     }
     unsafe impl NSMenuItemValidation for Delegate {
@@ -1064,12 +935,16 @@ define_class!(
             let _ = self.ivars().chrome.set(Chrome::new(self));
             {
                 let mut state = self.ivars().workspace.borrow_mut();
-                for profile in state.profiles.clone().into_iter().filter(|p| p.auto_start) {
+                let connect_all = std::env::args_os().nth(1).is_some_and(|arg| arg == "--connect-all-once");
+                for profile in state.profiles.clone().into_iter().filter(|p| p.auto_start || connect_all) {
                     if let Err(err) = state.manager.start(&profile) { state.notice = Notice::Error(err); }
                 }
             }
             self.refresh(true);
             self.show();
+            if let Some(chrome) = self.ivars().chrome.get() {
+                chrome.window.makeFirstResponder(None);
+            }
             // The run loop retains the timer. Its selector below accepts the timer parameter.
             unsafe { NSTimer::scheduledTimerWithTimeInterval_target_selector_userInfo_repeats(
                 0.35, self, sel!(onTick:), None, true) };
@@ -1100,8 +975,58 @@ define_class!(
             if let Some(log) = self.ivars().log.get() { log.relocalize(); }
             self.refresh(true);
         }
+        #[unsafe(method(toggleFavorite:))]
+        fn toggle_favorite(&self, _: &NSButton) {
+            {
+                let state = self.ivars().workspace.borrow();
+                if let Some(p) = state.selected.and_then(|i| state.profiles.get(i)) {
+                    sidebar::toggle_favorite(p);
+                }
+            }
+            self.reveal_selection();
+        }
+        #[unsafe(method(toggleGroup:))]
+        fn toggle_group(&self, button: &NSButton) {
+            if let Some(chrome) = self.ivars().chrome.get() {
+                chrome.sidebar.toggle_group(button.tag() as usize);
+                self.refresh(true);
+            }
+        }
+        #[unsafe(method(toggleSidebar:))]
+        fn toggle_sidebar(&self, button: &NSButton) {
+            if let Ok(index) = usize::try_from(button.tag()) { self.toggle(index); }
+        }
+        #[unsafe(method(copyForward:))]
+        fn copy_forward(&self, button: &NSButton) {
+            if let Some(chrome) = self.ivars().chrome.get() { chrome.rules.copy(button); }
+        }
+        #[unsafe(method(findTunnel:))]
+        fn find_tunnel(&self, _: &AnyObject) {
+            self.show();
+            if let Some(chrome) = self.ivars().chrome.get() {
+                chrome.window.makeFirstResponder(Some(&chrome.sidebar.query));
+                // selectText: accepts nil for a programmatic action.
+                unsafe { chrome.sidebar.query.selectText(None) };
+            }
+        }
         #[unsafe(method(filterProfiles:))]
-        fn filter_profiles(&self, _: &NSSearchField) { self.refresh(true); }
+        fn filter_profiles(&self, field: &NSSearchField) {
+            let query = field.stringValue().to_string().to_lowercase();
+            if query.trim().is_empty() && self.ivars().workspace.borrow().selected.is_some() {
+                self.reveal_selection();
+                return;
+            }
+            {
+                let mut state = self.ivars().workspace.borrow_mut();
+                if let Some(index) = unique_match(&state.profiles, &query)
+                    && state.selected != Some(index)
+                {
+                    state.selected = Some(index);
+                    state.notice = Notice::None;
+                }
+            }
+            self.refresh(true);
+        }
         #[unsafe(method(showLog:))]
         fn show_log(&self, _: &AnyObject) {
             self.open_log(None);
@@ -1149,6 +1074,7 @@ define_class!(
                 Err(e) => state.notice = Notice::Error(e),
             }
             drop(state);
+            application_menu(self, &NSApplication::sharedApplication(self.mtm()));
             self.refresh(true);
         }
         #[unsafe(method(onTick:))]
@@ -1323,6 +1249,7 @@ impl Delegate {
             }
         }
         let Workspace {
+            activity,
             selected,
             profiles,
             manager,
@@ -1330,22 +1257,33 @@ impl Delegate {
             statuses,
             ..
         } = &mut *state;
-        let selection = selected
-            .and_then(|i| Some((profiles.get(i)?, statuses.get(i)?)))
-            .filter(|_| chrome.window.isVisible() && !chrome.window.isMiniaturized());
+        let selection = selected.and_then(|i| Some((profiles.get(i)?, statuses.get(i)?)));
+        let connected = selection.is_some_and(|(_, status)| status == "Connected");
+        chrome.horizon.update(&chrome.window, connected);
+        let selection = selection
+            .filter(|_| connected && chrome.window.isVisible() && !chrome.window.isMiniaturized());
         let flow = selection.and_then(|(p, _)| manager.transport(&p.id));
         let sample = sampler.read(flow);
-        if let Some((_, status)) = selection {
-            let caption = if status != "Connected" {
-                tr("当前未连接", "Offline")
-            } else if flow.is_none() || sampler.unavailable {
+        if let Some((profile, _)) = selection {
+            if let Some(elapsed) = activity.connected_for(&profile.id) {
+                let secs = elapsed.as_secs();
+                chrome.elapsed.setStringValue(&string(&format!(
+                    "{:02}:{:02}:{:02}",
+                    secs / 3600,
+                    secs / 60 % 60,
+                    secs % 60
+                )));
+            }
+            let caption = if flow.is_none() || sampler.unavailable {
                 tr("暂无统计数据", "Statistics unavailable")
             } else if sample.is_none() {
                 tr("正在采样…", "Sampling…")
             } else {
                 tr("本次连接", "This connection")
             };
-            chrome.metrics.draw(sample, caption);
+            chrome.metrics.draw(sample, sampler.sampled_at(), caption);
+        } else {
+            chrome.metrics.clear_history();
         }
     }
 
@@ -1360,21 +1298,19 @@ impl Delegate {
         };
         let state = self.ivars().workspace.borrow();
         let Some(index) = state.selected else { return };
-        let filter = chrome.query.stringValue().to_string().to_lowercase();
-        let row = if profile_matches(&state.profiles[index], filter.trim()) {
-            state.profiles[..index]
-                .iter()
-                .filter(|p| profile_matches(p, filter.trim()))
-                .count()
-        } else {
-            chrome.query.setStringValue(&string(""));
-            index
-        };
+        let filter = chrome
+            .sidebar
+            .query
+            .stringValue()
+            .to_string()
+            .to_lowercase();
+        if !profile_matches(&state.profiles[index], filter.trim()) {
+            chrome.sidebar.query.setStringValue(&string(""));
+        }
+        chrome.sidebar.expand(&state.profiles[index]);
         drop(state);
         self.refresh(true);
-        if let Some(view) = chrome.rows.subviews().iter().nth(row) {
-            view.scrollRectToVisible(view.bounds());
-        }
+        chrome.sidebar.reveal(index);
     }
 
     fn set_all_running(&self, enabled: bool) {
@@ -1569,6 +1505,29 @@ pub fn run() -> Result<(), String> {
 #[cfg(test)]
 mod profile_display_tests {
     use super::*;
+
+    #[test]
+    fn search_selects_only_a_single_identifiable_tunnel() {
+        let profiles = [
+            Profile {
+                name: "West".into(),
+                host: "common.example".into(),
+                ..Profile::default()
+            },
+            Profile {
+                name: "East".into(),
+                host: "common.example".into(),
+                tags: vec!["Warehouse".into()],
+                ..Profile::default()
+            },
+        ];
+        assert_eq!(unique_match(&profiles, "west"), Some(0));
+        assert_eq!(unique_match(&profiles, "  warehouse "), Some(1));
+        assert_eq!(unique_match(&profiles, "example"), None);
+        assert_eq!(unique_match(&profiles, "unknown"), None);
+        assert_eq!(unique_match(&profiles[..1], "  "), None);
+        assert_eq!(unique_match(&[], "east"), None);
+    }
 
     #[test]
     fn background_tint_follows_the_enabled_on_switch() {

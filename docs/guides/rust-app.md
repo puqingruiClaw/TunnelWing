@@ -24,7 +24,7 @@ On first launch, TunnelWing uses whichever of Chinese or English appears first i
 
 ## Create your first tunnel
 
-1. Click **New Tunnel…**. In **SSH address**, enter the alias, hostname, or `user@host` you normally pass to `ssh`, such as `developer@bastion.dev`. The name defaults to the hostname if you leave it blank.
+1. Click **+** in the sidebar or choose **File → New Tunnel…**. In **SSH address**, enter the alias, hostname, or `user@host` you normally pass to `ssh`, such as `developer@bastion.dev`. The name defaults to the hostname if you leave it blank.
 2. In the first rule, select **Local**, enter `15432` for the listen address and `db.internal:5432` for the destination. Click **Add Rule** for additional ports.
 3. Click **Save**, then **Connect**. Once the status reads **Connected**, point your database client at `127.0.0.1:15432`.
 
@@ -40,17 +40,25 @@ Turn on **Enable all tunnels** above the search field to start every saved tunne
 
 For example, if you disconnect one of three active tunnels, the count drops to two and the switch stays on. Choose **Connect Remaining Tunnels** from the menu bar icon to start the others without interrupting active connections. Turning the switch off stops all tunnels and cancels pending retries. Each profile keeps its own **Connect on launch** setting.
 
-Drag a corner of the main window to resize it. A taller window shows more tunnels and forwarding rules. A wider window gives the connection details and activity columns more space.
+If every tunnel was active before an upgrade, quit TunnelWing and run `open /Applications/TunnelWing.app --args --connect-all-once` to start all saved tunnels for that session. The next normal launch uses the saved **Connect on launch** settings.
+
+Click a tunnel's name to view its details. To start or stop a different tunnel without leaving this view, move the pointer over its sidebar row and click the play or stop icon in place of its status dot.
+
+The sidebar groups tunnels by their first nonempty tag. Click the star beside a tunnel's name to move it to **Favorites**. Favorites stay on this Mac and are excluded from JSON exports. Press **Command-F** to search by name, host, or any tag. A single match opens automatically. Searching never starts or stops a connection.
+
+The session timer starts when OpenSSH confirms the connection. The background follows the light or dark appearance of macOS and animates only while a connected tunnel is selected and the window is visible. **Reduce motion** pauses the animation. **Increase contrast** hides the scene.
 
 Select a connected tunnel to see its first-hop TCP round-trip time, total bytes received and sent, and current transfer rates. For a direct connection the first hop is the SSH host. With a jump host it is the first TCP peer. Totals include SSH protocol overhead and start again on each connection. Rates appear after two samples. A shared proxy or another transport that macOS cannot attribute to this tunnel shows **Statistics unavailable**.
+
+The graphs show up to 48 recent samples of latency, receive rate, and send rate for the selected tunnel. Switching tunnels starts a new graph. To copy a listening address, click the copy icon beside the address.
 
 ## Copy and transfer saved tunnels
 
 Select a tunnel and choose **… → Duplicate…**. The editor opens a separate copy with the source's SSH settings, forwarding rules, tags, and startup options. Change the name or endpoints, then click **Save** to add it to the list. **Cancel** discards the draft. If both tunnels will run at once, give each a free listening port or choose automatic allocation where supported.
 
-Choose **… → Export…** in a tunnel’s details to save that tunnel as JSON. To back up the full list, choose **File → Export All Tunnels…** or click the up-arrow button above the list. The export includes tunnels hidden by the current search.
+Choose **… → Export…** in a tunnel’s details to save that tunnel as JSON. To back up the full list, choose **File → Export All Tunnels…**. The export includes tunnels hidden by the current search.
 
-Choose **File → Import Tunnels…** or click the down-arrow button and select a TunnelWing or MyTunnel JSON export. TunnelWing adds new tunnels and skips IDs already in your list, preserving your local edits. If the file includes SSH configuration paths or tunnels that connect on launch, review the confirmation before importing.
+Choose **File → Import Tunnels…** and select a TunnelWing or MyTunnel JSON export. TunnelWing adds new tunnels and skips IDs already in your list, preserving your local edits. If the file includes SSH configuration paths or tunnels that connect on launch, review the confirmation before importing.
 
 The default filename for a full export is `TunnelWing.json`. It retains the `MyTunnel` format identifier so versions that support MyTunnel JSON exports can still open it. Copies and JSON exports carry settings. For tunnels that used a Keychain password or key passphrase, enter it under **Advanced** on the copy or imported tunnel. When moving between Macs, provide private keys and trusted SSH configuration files at the referenced paths.
 
@@ -86,7 +94,9 @@ After closing the main window, you can start or stop individual tunnels from the
 
 Automatic reconnection responds to interrupted SSH connections. The delay increases after consecutive failures. Set the maximum retry count to 0 to keep trying indefinitely. Stopping a tunnel manually cancels pending retries. For authentication or host-key failures, fix the cause and retry manually.
 
-Choose **… → Session Log…** in a tunnel’s details to filter by its current name. Choose **Window → Session Log…** to see all tunnels. Each entry includes a timestamp and tunnel name. Look here for authentication, forwarding requests and confirmations, the stage of a failure, and the next retry number and delay. The log retains the latest 2,000 entries in memory and clears on quit. To receive notifications, enable them in the menu and grant the macOS notification permission. Quitting the app stops all tunnels.
+Click the connection status above the tunnel name to see its session log. Choose **Window → Session Log…** to see all tunnels. Each entry includes a timestamp and tunnel name. Look here for authentication, forwarding requests and confirmations, the stage of a failure, and the next retry number and delay. The log retains the latest 2,000 entries in memory and clears on quit.
+
+To receive notifications, choose **TunnelWing → Connection Notifications** and grant the macOS notification permission. Quitting the app stops all tunnels.
 
 ![Session log showing successful SSH authentication and the local listen port and destination confirmed by OpenSSH](rust-session-log.png)
 

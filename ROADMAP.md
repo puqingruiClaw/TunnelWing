@@ -2,7 +2,7 @@
 
 ## Current stage
 
-TunnelWing 0.2.2 introduces Developer ID signing and Apple notarization for the release disk image. It keeps the [tunnel controls](docs/guides/rust-app.md#control-all-tunnels-and-read-session-activity) and SSH behavior from 0.2.1.
+TunnelWing 0.3.0 groups tunnels by tag and adds favorites, direct sidebar controls, and [live connection graphs](docs/guides/rust-app.md#control-all-tunnels-and-read-session-activity). The new Passage icon appears in the Dock, sidebar, and menu bar.
 
 Upgrades from the Rust version of MyTunnel reuse saved tunnels, language and notification preferences, and Keychain references. Version 1 JSON exports remain compatible in both directions. [Upgrade instructions](docs/guides/rust-app.md#upgrade-from-mytunnel)
 
@@ -18,6 +18,7 @@ The current local build targets Apple Silicon. It requires macOS 14 or later and
 
 ## Recently completed
 
+- 2026-12-29 19:42 Updated the main window and Passage artwork for 0.3.0. Connected tunnels show a daylight or night scene that follows the system appearance. The File menu retains JSON import and export.
 - 2026-12-28 13:21 Signed the 0.2.2 app and disk image with Developer ID and attached the Apple notarization ticket to the DMG. The release workflow keeps local builds and distribution images separate.
 - 2026-12-26 12:31 Fixed the switch state when disconnecting a single tunnel, added **Connect Remaining Tunnels**, and made the main window resizable. The tunnel list and forwarding details expand with the window.
 - 2026-12-26 11:29 Renamed the macOS app, Rust package, test tooling, and disk image to TunnelWing. Kept the bundle identifier and the original data location. The new `TUNNELWING_DATA_DIR` override takes precedence when nonempty. Existing `MYTUNNEL_DATA_DIR` overrides still work.
@@ -36,6 +37,7 @@ The current local build targets Apple Silicon. It requires macOS 14 or later and
 
 ## Recent verification
 
+- 2026-12-29 19:43 Verified 0.3.0 (build 54) with 46 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. The signed disk image passed Apple notarization and Gatekeeper checks. The app on the read-only image transferred 512 KiB per launch, honored the saved startup choices after a one-time override, and released all listening ports on quit. Checked both appearances in an isolated AppKit build.
 - 2026-12-28 13:26 Verified 0.2.2 (build 53) with 40 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Gatekeeper accepted the DMG and the enclosed app. A copy from the image transferred 512 KiB using a temporary login Keychain item and an SSH key. The installed upgrade started through the existing login agent and restored all previous listeners after manual reconnection.
 - 2026-12-26 12:56 Verified 0.2.1 (build 51) with 40 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Checked the ad-hoc signature and arm64 bundle on the read-only DMG. The mounted app transferred 512 KiB through two test tunnels, kept a third idle, and left the isolated profiles unchanged.
 - 2026-12-26 11:29 Verified the 0.2.0 candidate with 39 regular tests, four OpenSSH loopback tests, rustfmt, and strict Clippy. Checked the arm64 app on the read-only DMG with an isolated home directory and both data directory overrides. Each run opened four connections, transferred 512 KiB, and released its ports on quit. An isolated AppKit build exercised the renamed menu bar actions and both languages. The 0.1.5 and 0.2.0 storage modules read each other’s profiles and produced byte-identical exports from the same sample.

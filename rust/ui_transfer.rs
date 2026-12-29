@@ -9,20 +9,6 @@ pub(super) enum ImportSource {
     Legacy,
 }
 
-pub(super) fn sidebar_button(
-    parent: &NSView,
-    d: &Delegate,
-    selector: Sel,
-    symbol: &str,
-    x: f64,
-) -> Object<NSButton> {
-    let button = action(parent, d, "", selector, rect(x, 445., 35., 30.));
-    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(&string(symbol), None);
-    button.setImage(image.as_deref());
-    button.setImagePosition(NSCellImagePosition::ImageOnly);
-    button
-}
-
 fn json_file(panel: &NSSavePanel) {
     #[allow(deprecated)]
     panel.setAllowedFileTypes(Some(&NSArray::from_retained_slice(&[string("json")])));

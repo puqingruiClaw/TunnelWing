@@ -191,6 +191,10 @@ pub(crate) struct Sampler {
 }
 
 impl Sampler {
+    pub fn sampled_at(&self) -> Option<Instant> {
+        self.last.map(|(time, _)| time)
+    }
+
     pub fn read(&mut self, flow: Option<&Flow>) -> Option<Traffic> {
         if self.flow.as_ref() != flow {
             *self = Self {
